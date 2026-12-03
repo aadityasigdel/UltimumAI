@@ -8,10 +8,10 @@ UAW is a local-first workspace around provider websites. Provider pages, importe
 
 - Provider websites are reasoning interfaces; user-mediated operation and transfer are the default. Provider APIs are not the core integration.
 - Provider permission and technical capability are separate records. Only a human maintainer may record permission evidence. Unknown, stale, ambiguous, conflicting, incomplete, unreviewed, or out-of-scope evidence disables the affected automation. No legal approval is claimed.
-- Remote provider web contents receive no Node integration, privileged preload, or local tool authority. Provider sessions are isolated and excluded from project exports.
+- Remote provider web contents must receive no Node integration, privileged preload, or local tool authority. Provider sessions must be isolated and excluded from project exports.
 - MCP servers are untrusted. Do not launch a local STDIO server until OS-enforced isolation is demonstrated to confine it to explicitly selected project data with read-only access and block unrelated filesystem, child-process, and network side effects. This is a required pre-implementation gate, not a delivered feature.
-- Executable plugins remain blocked pending demonstrated OS-enforced isolation and review. No plugin or MCP server receives unrestricted Electron/main-process access. Skills are data only and are never executed as code.
-- Unknown operations and unrestricted access are denied by default. User approval for a local operation does not imply provider permission for website automation.
+- Executable plugins remain blocked pending demonstrated OS-enforced isolation and review. No plugin or MCP server may receive unrestricted Electron/main-process access. Skills must remain data only and must never be executed as code.
+- Unknown operations and unrestricted access must be denied by default. User approval for a local operation does not imply provider permission for website automation.
 
 ## Security records
 

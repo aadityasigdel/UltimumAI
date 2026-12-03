@@ -21,11 +21,11 @@ For all providers, only a human maintainer may record a permission state after r
 
 ## Provider website boundary
 
-Provider web contents are remote and untrusted: no Node integration, privileged preload, generic IPC, local tool access, or ability to authorize MCP. The main process owns each provider's distinct session partition and teardown. Cookie/local-storage/session databases are not project data and are excluded from exports and ordinary logs. Navigation, popups, permissions, external protocols, logout/clear-data and webContents cleanup require implementation tests. Session partitioning is not proof of complete security.
+Provider web contents are remote and untrusted and must have no Node integration, privileged preload, generic IPC, local tool access, or ability to authorize MCP. The design requires the main process to own each provider's distinct session partition and teardown. Cookie/local-storage/session databases must not be treated as project data, and implementation must exclude them from exports and ordinary logs. Navigation, popups, permissions, external protocols, logout/clear-data and webContents cleanup require implementation tests. Session partitioning is not proof of complete security.
 
 ## Local MCP server / STDIO boundary
 
-MCP server metadata, instructions, requests, and results are untrusted. UAW remains the host and local policy engine remains authoritative. No MCP server gets unrestricted Electron/main-process access. The initial local MCP slice may only use read-only tools scoped to explicitly selected project data.
+MCP server metadata, instructions, requests, and results are untrusted. UAW remains the host and local policy engine remains authoritative. No MCP server may receive unrestricted Electron/main-process access. The initial local MCP slice may only use read-only tools scoped to explicitly selected project data.
 
 **Pre-implementation gate:** do not launch any local STDIO server until a prototype demonstrates OS-enforced isolation that (a) confines the server to the explicitly selected project data with read-only access and (b) blocks unrelated filesystem access, child-process creation, and network access. Host path checks, tool descriptors, read-only declarations, allowlists, and user approval are not a sandbox. If this boundary cannot be demonstrated, do not launch the server; defer that implementation slice. This is a requirement, not a delivered capability or evidence of a current sandbox.
 
