@@ -1,6 +1,6 @@
 # MCP Runtime
 
-**Status:** Host/runtime architecture; initial tool scope is read-only and project-scoped
+**Status:** Host/runtime architecture; the initial read-only, project-scoped STDIO slice is conditional on demonstrated OS-enforced isolation
 **Requirements:** `REQ-MCP-001`–`REQ-MCP-004`, `REQ-WORK-001`, `REQ-SEC-001`, `REQ-SEC-002`, `REQ-SEC-004`
 
 ## Host and client responsibilities
@@ -13,7 +13,7 @@ Every MCP server is untrusted, whether local or remote. Discovery metadata, tool
 
 Support both required transport families in the design:
 
-- **STDIO:** host launches a configured local server process and exchanges newline-delimited protocol messages over its standard streams. The host owns process startup/exit and must constrain configuration/environment and clean up children.
+- **STDIO:** the host can launch a configured local server process and exchange newline-delimited protocol messages over its standard streams, but STDIO is not enabled or safe by default. Before enabling or launching any local STDIO server, demonstrate OS-enforced isolation that confines it to explicitly selected project data with read-only access and blocks access to unrelated filesystem locations, child-process creation, and network access. If that boundary cannot be demonstrated, do not launch the server and defer this implementation slice. A tool's read-only declaration, server metadata, an allowlist, or user approval does not establish a sandbox. The host owns process startup/exit and cleanup; lifecycle control does not replace OS isolation.
 - **Streamable HTTP:** host connects to a configured server endpoint using protocol messages; responses may be JSON or request-scoped SSE. Endpoint identity, authentication, redirect handling and network policy require validation.
 
 Protocol/library versions are not selected here. The technical research reviewed the 2026-07-28 specification and MCP TypeScript SDK v2 documentation; compatibility and exact APIs remain prototype decisions.
@@ -21,7 +21,7 @@ Protocol/library versions are not selected here. The technical research reviewed
 ```mermaid
 stateDiagram-v2
   [*] --> Configured
-  Configured --> Connecting: local user/service request
+  Configured --> Connecting: local request; for STDIO, isolation gate passed
   Connecting --> Initializing: transport established
   Initializing --> Discovering: protocol initialized
   Discovering --> Ready: supported features validated
@@ -49,7 +49,7 @@ The host may discover tools, resources and prompts where supported. It validates
 6. Host bounds and sanitizes output, redacts secrets according to the policy, attaches provenance, and writes minimal audit outcome.
 7. Renderer presents a reviewable result; the user decides whether to copy it to a provider.
 
-Initial tools cannot write files, execute commands, or cause external side effects. Their resource access must be project-scoped. The host canonicalizes and validates project-root paths, including traversal and symlink boundaries, before any read.
+The approved first slice remains a local test server and read-only, project-scoped tools, contingent on the STDIO isolation gate above. Until OS-enforced isolation is demonstrated, the server must not be launched; this document does not claim that a sandbox exists or that the slice is enabled. Once gated, tools cannot write files, execute commands, or cause external side effects, and resource access is confined to explicitly selected project data. The host canonicalizes and validates project-root paths, including traversal and symlink boundaries, before any read; those checks complement but do not replace OS enforcement.
 
 ## Duplicate protection, retries and failure
 
@@ -61,4 +61,4 @@ Malformed handshake or discovery, unsupported protocol versions, invalid argumen
 
 STDIO command, arguments, working directory, environment, secret references and termination are security-sensitive; do not accept them directly from model output. Streamable HTTP endpoints and redirects require allowlisting/validation appropriate to the app's network model to prevent unintended access. Credentials are referenced from protected storage and are not exposed in logs, tool schemas, or exports.
 
-The exact server sandbox and OS enforcement are not specified; MCP support itself is not a sandbox. Before implementation, test transport errors, malicious/malformed descriptors, oversized outputs, cancellation, duplicate delivery, path escape, secret leakage, audit completeness and project isolation.
+The sandbox design and OS enforcement implementation are not specified or claimed to exist; MCP support itself is not a sandbox. Before enabling any local STDIO server, verify the OS-enforced boundary in the transport environment, including project-only read access and prevention of unrelated filesystem, child-process, and network effects. If verification fails or is unavailable, fail closed and defer the local server slice. Before implementation, also test transport errors, malicious/malformed descriptors, oversized outputs, cancellation, duplicate delivery, path escape, secret leakage, audit completeness and project isolation.

@@ -1,13 +1,13 @@
 # Local Tool Bridge
 
-**Status:** Conceptual flow; first slice read-only and project-scoped
+**Status:** Conceptual flow; first read-only, project-scoped STDIO slice is conditional on demonstrated OS-enforced isolation
 **Requirements:** `REQ-MCP-001`–`REQ-MCP-004`, `REQ-SEC-002`, `REQ-SEC-004`, `REQ-CTX-003`, `REQ-WORK-001`, `REQ-WORK-002`
 
 ## Role
 
 The tool bridge is the local boundary between UAW's MCP host and locally authorized tools. It is independent of provider website automation. UAW owns MCP client connections, discovery, validation, policy, approvals, execution lifecycle, cancellation, output handling and audit. Provider websites do not call the bridge and do not become MCP clients.
 
-The initial tool inventory is read-only and bound to an explicitly selected project. File modification, terminal execution, and external side effects are absent from this slice. Even read-only requests are validated and checked against local policy; an MCP descriptor, model-authored request, or user-pasted JSON is not authorization.
+The approved first slice is a local test server with read-only tools bound to explicitly selected project data, but it is conditional on demonstrated OS-enforced isolation before any local STDIO server is enabled or launched. The isolation must grant read-only access only to that data and block unrelated filesystem access, child-process creation, and network access. If the boundary cannot be demonstrated, do not launch the server and defer the slice. File modification, terminal execution, and external side effects are absent from the intended slice, but tool declarations and host-side policy do not constrain a child process's operating-system authority. A read-only descriptor, server metadata, allowlist, or user approval is not a sandbox; this document does not claim one is implemented. Even after the gate, requests remain subject to local policy and validation.
 
 ## Request and result flow
 
