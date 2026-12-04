@@ -18,7 +18,7 @@ describe('database worker client', () => {
     const result = await service.create('Worker-backed')
 
     expect(client.threadId).not.toBe(threadId)
-    expect(await client.migrationVersions()).toEqual([1, 2])
+    expect(await client.migrationVersions()).toEqual([1, 2, 3])
     expect(result).toMatchObject({
       ok: true,
       value: { name: 'Worker-backed', status: 'active' }

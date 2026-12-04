@@ -1,10 +1,26 @@
 import { Worker } from 'node:worker_threads'
 import initialMigration from './migrations/001_initial.sql?raw'
 import workflowMigration from './migrations/002_p2_workflows.sql?raw'
+import capsuleMigration from './migrations/003_p2_capsule_handoff.sql?raw'
 import { DatabaseUnavailableError, ProjectOperationDeniedError } from './errors.mjs'
 import type { Project } from '../projects/ProjectRepository'
 import type { ImportMetadata, ImportedConversation } from '../workflows/ConversationRepository'
+import type {
+  CapsuleDraft,
+  CapsuleEdit,
+  CapsuleHandoff,
+  CapsuleHandoffOperation,
+  CapsuleHandoffRecord,
+  CapsuleRevision
+} from '../workflows/CapsuleRepository'
 import type { MemoryDraft, MemoryEdit, MemoryItem, MemoryVersion } from '../workflows/MemoryRepository'
+import type {
+  SelectedSkill,
+  Skill,
+  SkillDraft,
+  SkillEdit,
+  SkillVersion
+} from '../workflows/SkillRepository'
 
 type WorkerResponse =
   | { id: number; ok: true; value: unknown }
@@ -23,7 +39,7 @@ export class DatabaseWorkerClient {
 
   constructor(databasePath: string) {
     this.worker = new Worker(new URL('./DatabaseWorker.mjs', import.meta.url), {
-      workerData: { databasePath, initialMigration, workflowMigration }
+      workerData: { databasePath, initialMigration, workflowMigration, capsuleMigration }
     })
     this.worker.on('message', (response: WorkerResponse) => this.onMessage(response))
     this.worker.on('error', () => this.failPending())
@@ -98,6 +114,66 @@ export class DatabaseWorkerClient {
     return this.request<ImportedConversation[]>('listConversations', { projectId })
   }
 
+  deleteConversation(projectId: string, conversationId: string): Promise<void> {
+    return this.request<void>('deleteConversation', { projectId, conversationId })
+  }
+
+  createCapsule(projectId: string, input: CapsuleDraft): Promise<CapsuleRevision> {
+    return this.request<CapsuleRevision>('createCapsule', { projectId, input })
+  }
+
+  editCapsule(projectId: string, capsuleId: string, input: CapsuleEdit): Promise<CapsuleRevision> {
+    return this.request<CapsuleRevision>('editCapsule', { projectId, capsuleId, input })
+  }
+
+  getCapsuleRevision(
+    projectId: string,
+    capsuleId: string,
+    revision: number
+  ): Promise<CapsuleRevision | null> {
+    return this.request<CapsuleRevision | null>('getCapsuleRevision', {
+      projectId,
+      capsuleId,
+      revision
+    })
+  }
+
+  reviewCapsule(
+    projectId: string,
+    capsuleId: string,
+    revisionId: string
+  ): Promise<CapsuleRevision> {
+    return this.request<CapsuleRevision>('reviewCapsule', {
+      projectId,
+      capsuleId,
+      revisionId
+    })
+  }
+
+  capsuleHandoff(
+    projectId: string,
+    capsuleId: string,
+    revisionId: string,
+    operation: CapsuleHandoffOperation
+  ): Promise<CapsuleHandoff> {
+    return this.request<CapsuleHandoff>('capsuleHandoff', {
+      projectId,
+      capsuleId,
+      revisionId,
+      operation
+    })
+  }
+
+  capsuleHandoffRecords(
+    projectId: string,
+    capsuleId: string
+  ): Promise<CapsuleHandoffRecord[]> {
+    return this.request<CapsuleHandoffRecord[]>('capsuleHandoffRecords', {
+      projectId,
+      capsuleId
+    })
+  }
+
   createMemory(projectId: string, input: MemoryDraft): Promise<MemoryItem> {
     return this.request<MemoryItem>('createMemory', { projectId, input })
   }
@@ -116,6 +192,42 @@ export class DatabaseWorkerClient {
 
   memoryVersions(projectId: string, memoryId: string): Promise<MemoryVersion[]> {
     return this.request<MemoryVersion[]>('memoryVersions', { projectId, memoryId })
+  }
+
+  createSkill(projectId: string, input: SkillDraft): Promise<Skill> {
+    return this.request<Skill>('createSkill', { projectId, input })
+  }
+
+  getSkill(projectId: string, skillId: string): Promise<Skill | null> {
+    return this.request<Skill | null>('getSkill', { projectId, skillId })
+  }
+
+  listSkills(projectId: string): Promise<Skill[]> {
+    return this.request<Skill[]>('listSkills', { projectId })
+  }
+
+  updateSkill(projectId: string, skillId: string, input: SkillEdit): Promise<Skill> {
+    return this.request<Skill>('updateSkill', { projectId, skillId, input })
+  }
+
+  deleteSkill(projectId: string, skillId: string): Promise<void> {
+    return this.request<void>('deleteSkill', { projectId, skillId })
+  }
+
+  skillVersions(projectId: string, skillId: string): Promise<SkillVersion[]> {
+    return this.request<SkillVersion[]>('skillVersions', { projectId, skillId })
+  }
+
+  selectSkill(projectId: string, skillId: string): Promise<SelectedSkill> {
+    return this.request<SelectedSkill>('selectSkill', { projectId, skillId })
+  }
+
+  deselectSkill(projectId: string, skillId: string): Promise<void> {
+    return this.request<void>('deselectSkill', { projectId, skillId })
+  }
+
+  selectedSkills(projectId: string): Promise<SelectedSkill[]> {
+    return this.request<SelectedSkill[]>('selectedSkills', { projectId })
   }
 
   close(): Promise<void> {

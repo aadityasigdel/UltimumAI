@@ -4,6 +4,8 @@ import { DatabaseUnavailableError, ProjectOperationDeniedError } from './errors.
 import { ProjectRepository } from '../projects/ProjectRepository.ts'
 import { ConversationRepository } from '../workflows/ConversationRepository.ts'
 import { MemoryRepository } from '../workflows/MemoryRepository.ts'
+import { SkillRepository } from '../workflows/SkillRepository.ts'
+import { CapsuleRepository } from '../workflows/CapsuleRepository.ts'
 
 if (!parentPort) throw new Error('Database worker requires a parent port')
 
@@ -11,17 +13,22 @@ let database = null
 let repository = null
 let conversations = null
 let memories = null
+let skills = null
+let capsules = null
 
 try {
   database = new DatabaseEngine(
     workerData.databasePath,
     workerData.initialMigration,
-    workerData.workflowMigration
+    workerData.workflowMigration,
+    workerData.capsuleMigration
   )
   database.open()
   repository = new ProjectRepository(database)
   conversations = new ConversationRepository(database)
   memories = new MemoryRepository(database)
+  skills = new SkillRepository(database)
+  capsules = new CapsuleRepository(database)
 } catch {
   database?.close()
   database = null
@@ -36,7 +43,7 @@ parentPort.on('message', ({ id, action, payload }) => {
   }
 
   try {
-    if (!database || !repository || !conversations || !memories) {
+    if (!database || !repository || !conversations || !memories || !skills || !capsules) {
       throw new DatabaseUnavailableError()
     }
 
@@ -82,6 +89,32 @@ parentPort.on('message', ({ id, action, payload }) => {
       case 'listConversations':
         value = conversations.list(payload.projectId)
         break
+      case 'deleteConversation':
+        value = capsules.deleteConversation(payload.projectId, payload.conversationId)
+        break
+      case 'createCapsule':
+        value = capsules.create(payload.projectId, payload.input)
+        break
+      case 'editCapsule':
+        value = capsules.edit(payload.projectId, payload.capsuleId, payload.input)
+        break
+      case 'getCapsuleRevision':
+        value = capsules.getRevision(payload.projectId, payload.capsuleId, payload.revision)
+        break
+      case 'reviewCapsule':
+        value = capsules.review(payload.projectId, payload.capsuleId, payload.revisionId)
+        break
+      case 'capsuleHandoff':
+        value = capsules.handoff(
+          payload.projectId,
+          payload.capsuleId,
+          payload.revisionId,
+          payload.operation
+        )
+        break
+      case 'capsuleHandoffRecords':
+        value = capsules.handoffRecords(payload.projectId, payload.capsuleId)
+        break
       case 'createMemory':
         value = memories.create(payload.projectId, payload.input)
         break
@@ -96,6 +129,33 @@ parentPort.on('message', ({ id, action, payload }) => {
         break
       case 'memoryVersions':
         value = memories.versions(payload.projectId, payload.memoryId)
+        break
+      case 'createSkill':
+        value = skills.create(payload.projectId, payload.input)
+        break
+      case 'getSkill':
+        value = skills.get(payload.projectId, payload.skillId)
+        break
+      case 'listSkills':
+        value = skills.list(payload.projectId)
+        break
+      case 'updateSkill':
+        value = skills.update(payload.projectId, payload.skillId, payload.input)
+        break
+      case 'deleteSkill':
+        value = skills.delete(payload.projectId, payload.skillId)
+        break
+      case 'skillVersions':
+        value = skills.versions(payload.projectId, payload.skillId)
+        break
+      case 'selectSkill':
+        value = skills.select(payload.projectId, payload.skillId)
+        break
+      case 'deselectSkill':
+        value = skills.deselect(payload.projectId, payload.skillId)
+        break
+      case 'selectedSkills':
+        value = skills.selected(payload.projectId)
         break
       default:
         throw new ProjectOperationDeniedError()
