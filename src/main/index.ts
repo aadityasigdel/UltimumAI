@@ -1,5 +1,6 @@
 import { app, BrowserWindow, ipcMain } from 'electron'
 import { dirname, join, resolve } from 'node:path'
+import { release } from 'node:os'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { ProviderViewManager } from './providers/ProviderViewManager'
 import { DatabaseWorkerClient } from './database/DatabaseWorkerClient'
@@ -10,6 +11,8 @@ import { ImportService } from './workflows/ImportService'
 import { MemoryService } from './workflows/MemoryService'
 import { SkillService } from './workflows/SkillService'
 import { CapsuleService } from './workflows/CapsuleService'
+import { ProviderEvidenceService } from './workflows/ProviderEvidenceService'
+import { P3Ipc } from './ipc/P3Ipc'
 
 const currentDirectory = dirname(fileURLToPath(import.meta.url))
 const ipcChannels = [
@@ -43,7 +46,10 @@ const ipcChannels = [
   'p2:capsule:get',
   'p2:capsule:review',
   'p2:capsule:handoff',
-  'p2:capsule:handoff-records'
+  'p2:capsule:handoff-records',
+  'p3:evidence:list',
+  'p3:permission:record',
+  'p3:capability:record'
 ] as const
 const denied = { ok: false, error: { code: 'PROJECT_DENIED' } }
 let databaseWorker: DatabaseWorkerClient | null = null
@@ -105,12 +111,33 @@ function createMainWindow(projectService: ProjectService): void {
         (url) => isTrustedRendererUrl(url, expectedRendererUrl)
       )
     : null
+  const electronVersion = process.versions.electron
+  const p3 = databaseWorker &&
+    app.getVersion() &&
+    process.platform &&
+    release() &&
+    process.arch &&
+    electronVersion
+    ? new P3Ipc(
+        new ProviderEvidenceService(databaseWorker),
+        {
+          applicationVersion: app.getVersion(),
+          platform: process.platform,
+          osVersion: release(),
+          architecture: process.arch,
+          electronVersion
+        },
+        window.webContents,
+        (url) => isTrustedRendererUrl(url, expectedRendererUrl)
+      )
+    : null
   const authorization = new IpcAuthorization(
     projectService,
     window.webContents,
     (url) => isTrustedRendererUrl(url, expectedRendererUrl),
     providerViews,
-    p2
+    p2,
+    p3
   )
   activeAuthorization = authorization
   window.on('closed', () => {

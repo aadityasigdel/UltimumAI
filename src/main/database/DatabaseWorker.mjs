@@ -6,6 +6,7 @@ import { ConversationRepository } from '../workflows/ConversationRepository.ts'
 import { MemoryRepository } from '../workflows/MemoryRepository.ts'
 import { SkillRepository } from '../workflows/SkillRepository.ts'
 import { CapsuleRepository } from '../workflows/CapsuleRepository.ts'
+import { ProviderEvidenceRepository } from '../workflows/ProviderEvidenceRepository.ts'
 
 if (!parentPort) throw new Error('Database worker requires a parent port')
 
@@ -15,13 +16,15 @@ let conversations = null
 let memories = null
 let skills = null
 let capsules = null
+let providerEvidence = null
 
 try {
   database = new DatabaseEngine(
     workerData.databasePath,
     workerData.initialMigration,
     workerData.workflowMigration,
-    workerData.capsuleMigration
+    workerData.capsuleMigration,
+    workerData.providerEvidenceMigration
   )
   database.open()
   repository = new ProjectRepository(database)
@@ -29,6 +32,7 @@ try {
   memories = new MemoryRepository(database)
   skills = new SkillRepository(database)
   capsules = new CapsuleRepository(database)
+  providerEvidence = new ProviderEvidenceRepository(database)
 } catch {
   database?.close()
   database = null
@@ -43,7 +47,7 @@ parentPort.on('message', ({ id, action, payload }) => {
   }
 
   try {
-    if (!database || !repository || !conversations || !memories || !skills || !capsules) {
+    if (!database || !repository || !conversations || !memories || !skills || !capsules || !providerEvidence) {
       throw new DatabaseUnavailableError()
     }
 
@@ -156,6 +160,15 @@ parentPort.on('message', ({ id, action, payload }) => {
         break
       case 'selectedSkills':
         value = skills.selected(payload.projectId)
+        break
+      case 'recordPermissionReview':
+        value = providerEvidence.recordPermissionReview(payload.draft)
+        break
+      case 'recordCapabilityReview':
+        value = providerEvidence.recordCapabilityReview(payload.draft)
+        break
+      case 'listEvidence':
+        value = providerEvidence.listEvidence()
         break
       default:
         throw new ProjectOperationDeniedError()
