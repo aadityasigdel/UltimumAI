@@ -1,6 +1,6 @@
 # UAW Roadmap
 
-**Status:** Phase 0 documentation in progress; no application implementation or release is complete.
+**Status:** P0 approved/complete; P1 implemented; P2 partial with MCP blocked; P3-001 designed but not implemented; P3-002 deferred; P4 not started. P5-P10 are roadmap-level work only.
 
 UAW is built in dependency-ordered phases. Provider websites remain the reasoning interfaces; provider APIs are not the core integration. Any automated provider behavior stays disabled until human-reviewed, provider-specific permission evidence and demonstrated technical feasibility cover the exact capability.
 
@@ -8,29 +8,29 @@ UAW is built in dependency-ordered phases. Provider websites remain the reasonin
 
 | Phase | Objective | Status | Exit evidence |
 |---|---|---|---|
-| P0 | Repository and foundation documentation | In progress | Task 6 consistency review and user approval |
-| P1 | Electron shell, projects, isolated provider surfaces, local security baseline | Not started | Windows 11 prototype, IPC/provider isolation tests |
-| P2 | Context, memory, skills, imports, and first read-only MCP slice | Not started | Project isolation and MCP sandbox evidence |
-| P3 | Permission-gated assisted provider workflows and sensitive local actions | Not started | Human-reviewed provider records plus technical compatibility tests |
+| P0 | Repository and foundation documentation | Approved/complete | Task 6 consistency review and user approval |
+| P1 | Electron shell, projects, isolated provider surfaces, local security baseline | Implemented | Windows 11 prototype, IPC/provider isolation tests |
+| P2 | Context, memory, skills, imports, and first read-only MCP slice | Partial; MCP blocked | Project isolation and local workflow evidence |
+| P3 | Permission-gated assisted provider workflows and sensitive local actions | P3-001 designed/not implemented; P3-002 deferred | Approved P3-001 design, human-reviewed provider records, and technical compatibility tests |
 | P4 | Windows packaging, updates, accessibility, backup, and portability | Not started | Signed package, migration/backup recovery, accessibility checks |
-| P5 | Advanced memory retrieval and context ranking | Not started | Provenance, retention, and retrieval-quality benchmarks |
-| P6 | Developer workspace integrations | Not started | Project-scoped Git/filesystem evidence and authorization tests |
-| P7 | Plugin system | Not started | OS-enforced isolation and hostile-plugin test evidence |
-| P8 | Expanded MCP transports and governed side-effect tools | Not started | Duplicate/cancel/retry and approval test evidence |
-| P9 | Reliability, observability, performance, and compatibility hardening | Not started | Recorded benchmark and recovery results |
-| P10 | Release readiness | Not started | Security, legal/release checklist, signing, and rollback evidence |
+| P5 | Advanced memory retrieval and context ranking | Roadmap-level work only | Provenance, retention, and retrieval-quality benchmarks |
+| P6 | Developer workspace integrations | Roadmap-level work only | Project-scoped Git/filesystem evidence and authorization tests |
+| P7 | Plugin system | Roadmap-level work only | OS-enforced isolation and hostile-plugin test evidence |
+| P8 | Expanded MCP transports and governed side-effect tools | Roadmap-level work only | Duplicate/cancel/retry and approval test evidence |
+| P9 | Reliability, observability, performance, and compatibility hardening | Roadmap-level work only | Recorded benchmark and recovery results |
+| P10 | Release readiness | Roadmap-level work only | Security, legal/release checklist, signing, and rollback evidence |
 
 ## Registry and dependencies
 
-- `TASK-P0-001` — Foundation documentation package. Dependencies: none. Links: `REQ-PROV-001`, `REQ-SEC-004`. Status: In progress.
-- `TASK-P1-001` — Electron shell and provider sessions. Dependencies: P0. Links: `REQ-PROV-001`, `REQ-PROV-003`, `REQ-SEC-001`.
-- `TASK-P1-002` — Project, IPC, database, and renderer trust baseline. Dependencies: P0. Links: `REQ-WORK-001`, `REQ-SEC-002`, `REQ-COMPAT-001`.
-- `TASK-P2-001` — Context capsules and manual provider handoff. Dependencies: P1. Links: `REQ-CTX-001`–`REQ-CTX-003`, `REQ-PROV-002`.
-- `TASK-P2-002` — Memory and data-only skills. Dependencies: P1. Links: `REQ-MEM-001`–`REQ-MEM-003`, `REQ-SKL-001`–`REQ-SKL-003`.
-- `TASK-P2-003` — Read-only project-scoped MCP test server. Dependencies: P1; OS sandbox gate. Links: `REQ-MCP-001`–`REQ-MCP-004`.
-- `TASK-P3-001` — Permission evidence and capability-state workflow. Dependencies: P1. Links: `REQ-PROV-004`, `REQ-PROV-005`, `REQ-REL-003`.
-- `TASK-P3-002` — Assisted/manual return and sensitive local approvals. Dependencies: P2 and P3-001. Links: `REQ-CTX-003`, `REQ-MCP-003`.
-- `TASK-P4-001` — Windows packaging, migration, backup, and accessibility. Dependencies: P1-P3. Links: `REQ-COMPAT-001`, `REQ-ACCESS-001`–`REQ-ACCESS-003`, `REQ-REL-002`.
+- `TASK-P0-001` — Foundation documentation package. Dependencies: none. Links: `REQ-PROV-001`, `REQ-SEC-004`. Status: Approved/complete.
+- `TASK-P1-001` — Electron shell and provider sessions. Dependencies: P0. Links: `REQ-PROV-001`, `REQ-PROV-003`, `REQ-SEC-001`. Status: Implemented.
+- `TASK-P1-002` — Project, IPC, database, and renderer trust baseline. Dependencies: P0. Links: `REQ-WORK-001`, `REQ-SEC-002`, `REQ-COMPAT-001`. Status: Implemented.
+- `TASK-P2-001` — Context capsules and manual provider handoff. Dependencies: P1. Links: `REQ-CTX-001`–`REQ-CTX-003`, `REQ-PROV-002`. Status: Partial; local workflows implemented.
+- `TASK-P2-002` — Memory and data-only skills. Dependencies: P1. Links: `REQ-MEM-001`–`REQ-MEM-003`, `REQ-SKL-001`–`REQ-SKL-003`. Status: Partial; local workflows implemented.
+- `TASK-P2-003` — Read-only project-scoped MCP test server. Dependencies: P1; OS sandbox gate. Links: `REQ-MCP-001`–`REQ-MCP-004`. Status: Blocked.
+- `TASK-P3-001` — Permission evidence and capability-state workflow. Dependencies: P1. Links: `REQ-PROV-004`, `REQ-PROV-005`, `REQ-REL-003`. Status: Approved design; not implemented.
+- `TASK-P3-002` — Assisted/manual return and sensitive local approvals. Dependencies: P2 and P3-001. Links: `REQ-CTX-003`, `REQ-MCP-003`. Status: Deferred.
+- `TASK-P4-001` — Windows packaging, migration, backup, and accessibility. Dependencies: P1-P3. Links: `REQ-COMPAT-001`, `REQ-ACCESS-001`–`REQ-ACCESS-003`, `REQ-REL-002`. Status: Not started.
 - `TASK-P5-001` — Retrieval, ranking, retention, and provenance. Dependencies: P2. Links: `REQ-MEM-001`, `REQ-MEM-002`, `REQ-PERF-002`.
 - `TASK-P6-001` — Project-scoped developer integrations. Dependencies: P2/P4. Links: `REQ-WORK-002`, `REQ-SEC-002`, `REQ-MCP-003`.
 - `TASK-P7-001` — Executable plugin isolation. Dependencies: P4/P6; blocked. Links: `REQ-PLUG-001`–`REQ-PLUG-003`, `REQ-SEC-004`.
