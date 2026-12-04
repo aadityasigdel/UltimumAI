@@ -1,8 +1,8 @@
 # UAW P3 Permission Gates Design
 
 **Status:** Approved
-**Scope:** P3-001 permission evidence and capability-state workflow  
-**Parent baseline:** [Approved Phase 0 foundation](2026-12-03-uaw-phase-0-foundation-design.md)  
+**Scope:** P3-001 permission evidence and capability-state workflow
+**Parent baseline:** [Approved Phase 0 foundation](2026-12-03-uaw-phase-0-foundation-design.md)
 **Roadmap:** [UAW roadmap](../../../ROADMAP.md)
 
 ## Intent
