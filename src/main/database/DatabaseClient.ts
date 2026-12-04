@@ -1,10 +1,11 @@
 import initialMigration from './migrations/001_initial.sql?raw'
+import workflowMigration from './migrations/002_p2_workflows.sql?raw'
 import { DatabaseEngine } from './DatabaseEngine.mjs'
 
 export { DatabaseUnavailableError } from './errors.mjs'
 
 export class DatabaseClient extends DatabaseEngine {
   constructor(databasePath: string) {
-    super(databasePath, initialMigration)
+    super(databasePath, initialMigration, workflowMigration)
   }
 }
