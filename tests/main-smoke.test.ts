@@ -17,7 +17,8 @@ const electronMocks = vi.hoisted(() => {
       whenReady: vi.fn(() => Promise.resolve()),
       on: vi.fn(),
       quit: vi.fn(),
-      getPath: vi.fn(() => 'C:\\uaw-test')
+      getPath: vi.fn(() => 'C:\\uaw-test'),
+      getVersion: vi.fn(() => '0.1.0')
     },
     ipcMain: {
       handle: vi.fn((channel: string, handler: (...args: unknown[]) => unknown) =>
@@ -144,7 +145,10 @@ describe('Electron foundation smoke', () => {
       'p2:capsule:get',
       'p2:capsule:review',
       'p2:capsule:handoff',
-      'p2:capsule:handoff-records'
+      'p2:capsule:handoff-records',
+      'p3:evidence:list',
+      'p3:permission:record',
+      'p3:capability:record'
     ])
 
     const window = electronMocks.windows[0]
@@ -192,12 +196,15 @@ describe('Electron foundation smoke', () => {
     const uawApi = electronMocks.exposedGlobals.uaw as {
       health: () => Promise<unknown>
       p2: Record<string, (...args: unknown[]) => Promise<unknown>>
+      p3: Record<string, (...args: unknown[]) => Promise<unknown>>
       providers: Record<string, (...args: unknown[]) => Promise<unknown>>
       projects: Record<string, (...args: unknown[]) => Promise<unknown>>
     }
-    expect(Object.keys(uawApi)).toEqual(['health', 'p2', 'providers', 'projects'])
+    expect(Object.keys(uawApi)).toEqual(['health', 'p2', 'p3', 'providers', 'projects'])
     expect(Object.keys(uawApi.p2)).toContain('mcpStatus')
     expect(Object.keys(uawApi.p2)).not.toContain('launchMcp')
+    expect(Object.keys(uawApi.p3)).toEqual(['listStates', 'recordPermission', 'recordCapability'])
+    expect(Object.keys(uawApi.p3).join(' ')).not.toMatch(/submit|extract|insert/i)
     expect(Object.keys(uawApi.providers)).toEqual(['open', 'close'])
     expect(Object.keys(uawApi.projects)).toEqual(['list', 'create', 'open', 'rename', 'archive'])
     await expect(uawApi.health()).resolves.toEqual({ status: 'ok' })

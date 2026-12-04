@@ -13,3 +13,80 @@ body {
   padding: 24px;
   overflow-y: auto;
 }
+
+.evidence-workspace {
+  border-block-start: 1px solid #d5d9df;
+  margin-block-start: 24px;
+  padding-block-start: 20px;
+}
+
+.evidence-layout {
+  display: grid;
+  grid-template-columns: minmax(280px, 2fr) minmax(320px, 3fr);
+  gap: 24px;
+}
+
+.evidence-layout > section:first-child {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+
+.evidence-state {
+  display: grid;
+  grid-template-columns: 100px 1fr;
+  gap: 4px 12px;
+  padding: 10px 12px;
+  border: 1px solid #d5d9df;
+  border-radius: 6px;
+  background: #f8f9fb;
+}
+
+.evidence-state .state-label {
+  grid-column: 1 / -1;
+  color: #49515a;
+}
+
+.evidence-controls {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.evidence-controls label {
+  display: grid;
+  gap: 4px;
+}
+
+.evidence-controls input,
+.evidence-controls select,
+.evidence-controls textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 36px;
+}
+
+.evidence-controls textarea {
+  min-height: 72px;
+  resize: vertical;
+}
+
+fieldset {
+  margin-block-start: 16px;
+}
+
+.runtime-target {
+  color: #49515a;
+  font-size: 0.875rem;
+}
+
+@media (max-width: 900px) {
+  .workspace-shell {
+    width: 100%;
+  }
+
+  .evidence-layout,
+  .evidence-controls {
+    grid-template-columns: 1fr;
+  }
+}
