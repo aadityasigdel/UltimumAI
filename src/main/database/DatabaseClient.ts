@@ -1,0 +1,10 @@
+import initialMigration from './migrations/001_initial.sql?raw'
+import { DatabaseEngine } from './DatabaseEngine.mjs'
+
+export { DatabaseUnavailableError } from './errors.mjs'
+
+export class DatabaseClient extends DatabaseEngine {
+  constructor(databasePath: string) {
+    super(databasePath, initialMigration)
+  }
+}
