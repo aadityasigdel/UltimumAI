@@ -45,17 +45,22 @@ function createHarness() {
       value: { ...project(id, 'Archived'), status: 'archived' as const }
     }))
   }
+  const providers = {
+    openProviderView: vi.fn(),
+    closeProviderView: vi.fn()
+  }
   const authorization = new IpcAuthorization(
     projects,
     trustedContents,
-    (url) => url === trustedUrl
+    (url) => url === trustedUrl,
+    providers
   )
   const event = (
     sender = trustedContents,
     senderFrame = sender.mainFrame
   ) => ({ sender, senderFrame })
 
-  return { authorization, projects, trustedContents, trustedWindow, mainFrame, event }
+  return { authorization, projects, providers, trustedContents, trustedWindow, mainFrame, event }
 }
 
 describe('project IPC authorization', () => {
@@ -123,6 +128,118 @@ describe('project IPC authorization', () => {
     ).resolves.toEqual(denied)
     await expect(authorization.handle('app:health', event(), {})).resolves.toEqual(denied)
     expect(projects.create).not.toHaveBeenCalled()
+  })
+
+  it('opens only allowlisted provider IDs without accepting renderer-supplied URLs', async () => {
+    const { authorization, event, providers } = createHarness()
+    providers.openProviderView.mockResolvedValue(true)
+
+    await expect(
+      authorization.handle('provider:open', event(), { provider: 'chatgpt' })
+    ).resolves.toEqual({
+      ok: true,
+      value: { providerId: 'chatgpt', status: 'open' }
+    })
+    expect(providers.openProviderView).toHaveBeenCalledWith('chatgpt')
+
+    await expect(
+      authorization.handle('provider:open', event(), {
+        provider: 'chatgpt',
+        url: 'https://example.com'
+      })
+    ).resolves.toEqual({ ok: false, error: { code: 'PROVIDER_DENIED' } })
+    await expect(
+      authorization.handle('provider:open', event(), { provider: 'unknown' })
+    ).resolves.toEqual({ ok: false, error: { code: 'PROVIDER_DENIED' } })
+    expect(providers.openProviderView).toHaveBeenCalledOnce()
+  })
+
+  it('does not resolve provider open IPC before navigation finishes', async () => {
+    const { authorization, event, providers } = createHarness()
+    let finishOpen: ((loaded: boolean) => void) | undefined
+    providers.openProviderView.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finishOpen = resolve
+        })
+    )
+    const opening = authorization.handle('provider:open', event(), { provider: 'chatgpt' })
+    let settled = false
+    void opening.then(() => {
+      settled = true
+    })
+
+    await Promise.resolve()
+    expect(settled).toBe(false)
+    finishOpen?.(true)
+    await expect(opening).resolves.toEqual({
+      ok: true,
+      value: { providerId: 'chatgpt', status: 'open' }
+    })
+  })
+
+  it('keeps project IPC responsive while provider navigation is pending', async () => {
+    const { authorization, event, projects, providers } = createHarness()
+    let finishOpen: ((loaded: boolean) => void) | undefined
+    providers.openProviderView.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finishOpen = resolve
+        })
+    )
+
+    let providerOpenSettled = false
+    const providerOpen = authorization
+      .handle('provider:open', event(), { provider: 'chatgpt' })
+      .then((result) => {
+        providerOpenSettled = true
+        return result
+      })
+    const projectList = authorization.handle('project:list', event())
+    let didProjectListResolve = false
+    const projectListResult = await Promise.race([
+      projectList.then((result) => {
+        didProjectListResolve = true
+        return result
+      }),
+      new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), 50))
+    ])
+
+    expect(didProjectListResolve).toBe(true)
+    expect(projectListResult).toEqual({ ok: true, value: [project(alphaId, 'Alpha')] })
+    expect(projects.list).toHaveBeenCalledOnce()
+    expect(providerOpenSettled).toBe(false)
+
+    finishOpen?.(true)
+    await expect(providerOpen).resolves.toEqual({
+      ok: true,
+      value: { providerId: 'chatgpt', status: 'open' }
+    })
+  })
+
+  it('reports provider navigation failure without exposing provider error details', async () => {
+    const { authorization, event, providers } = createHarness()
+    providers.openProviderView.mockResolvedValue(false)
+
+    await expect(
+      authorization.handle('provider:open', event(), { provider: 'chatgpt' })
+    ).resolves.toEqual({
+      ok: false,
+      error: { code: 'PROVIDER_LOAD_FAILED' }
+    })
+  })
+
+  it('closes only an allowlisted provider view', async () => {
+    const { authorization, event, providers } = createHarness()
+
+    await expect(
+      authorization.handle('provider:close', event(), { provider: 'claude' })
+    ).resolves.toEqual({ ok: true })
+    expect(providers.closeProviderView).toHaveBeenCalledWith('claude')
+    await expect(
+      authorization.handle('provider:close', event(), { provider: 'unknown' })
+    ).resolves.toEqual({ ok: false, error: { code: 'PROVIDER_DENIED' } })
+    expect(providers.closeProviderView).toHaveBeenCalledOnce()
   })
 
   it('requires an active project and denies stale or mismatched IDs', async () => {

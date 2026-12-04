@@ -7,13 +7,15 @@ import { ProjectService } from './projects/ProjectService'
 import { IpcAuthorization } from './ipc/IpcAuthorization'
 
 const currentDirectory = dirname(fileURLToPath(import.meta.url))
-const projectChannels = [
+const ipcChannels = [
   'app:health',
   'project:list',
   'project:create',
   'project:open',
   'project:rename',
-  'project:archive'
+  'project:archive',
+  'provider:open',
+  'provider:close'
 ] as const
 const denied = { ok: false, error: { code: 'PROJECT_DENIED' } }
 let databaseWorker: DatabaseWorkerClient | null = null
@@ -41,7 +43,7 @@ function isTrustedRendererUrl(value: string, expectedValue: string): boolean {
 
 function registerIpcHandlers(): void {
   if (ipcHandlersRegistered) return
-  for (const channel of projectChannels) {
+  for (const channel of ipcChannels) {
     ipcMain.handle(channel, (event, ...args: unknown[]) => {
       if (!activeAuthorization) return denied
       return activeAuthorization.handle(channel, event, ...args)
@@ -58,17 +60,18 @@ function createMainWindow(projectService: ProjectService): void {
     width: 1200,
     height: 800,
     webPreferences: {
-      preload: join(currentDirectory, '../preload/index.mjs'),
+      preload: join(currentDirectory, '../preload/index.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true
     }
   })
-  new ProviderViewManager(window)
+  const providerViews = new ProviderViewManager(window)
   const authorization = new IpcAuthorization(
     projectService,
     window.webContents,
-    (url) => isTrustedRendererUrl(url, expectedRendererUrl)
+    (url) => isTrustedRendererUrl(url, expectedRendererUrl),
+    providerViews
   )
   activeAuthorization = authorization
   window.on('closed', () => {

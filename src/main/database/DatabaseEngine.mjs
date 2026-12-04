@@ -1,6 +1,16 @@
 import Database from 'better-sqlite3'
 import { DatabaseUnavailableError } from './errors.mjs'
 
+function isSqliteError(error) {
+  return (
+    typeof error === 'object' &&
+    error !== null &&
+    'code' in error &&
+    typeof error.code === 'string' &&
+    error.code.startsWith('SQLITE_')
+  )
+}
+
 export class DatabaseEngine {
   constructor(databasePath, initialMigration) {
     this.databasePath = databasePath
@@ -33,16 +43,40 @@ export class DatabaseEngine {
 
   transaction(operation) {
     const database = this.requireDatabase()
-    return database.transaction(operation)()
+    try {
+      return database.transaction(operation)()
+    } catch (error) {
+      if (error instanceof DatabaseUnavailableError) throw error
+      if (isSqliteError(error)) throw new DatabaseUnavailableError()
+      throw error
+    }
   }
 
   prepare(sql) {
     const database = this.requireDatabase()
+    let statement
     try {
-      return database.prepare(sql)
+      statement = database.prepare(sql)
     } catch {
       throw new DatabaseUnavailableError()
     }
+
+    return new Proxy(statement, {
+      get(target, property) {
+        const member = Reflect.get(target, property, target)
+        if (typeof member !== 'function') return member
+        if (property === 'run' || property === 'get' || property === 'all') {
+          return (...args) => {
+            try {
+              return member.apply(target, args)
+            } catch {
+              throw new DatabaseUnavailableError()
+            }
+          }
+        }
+        return member.bind(target)
+      }
+    })
   }
 
   fts5Available() {

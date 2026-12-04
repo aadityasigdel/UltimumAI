@@ -42,7 +42,8 @@ export class ProjectRepository {
       return this.requireActive(id)
     } catch (error) {
       if (error instanceof DatabaseUnavailableError) throw error
-      throw new ProjectOperationDeniedError()
+      if (error instanceof ProjectOperationDeniedError) throw error
+      throw new DatabaseUnavailableError()
     }
   }
 
@@ -55,7 +56,8 @@ export class ProjectRepository {
       return row ? this.toProject(row) : null
     } catch (error) {
       if (error instanceof DatabaseUnavailableError) throw error
-      throw new ProjectOperationDeniedError()
+      if (error instanceof ProjectOperationDeniedError) throw error
+      throw new DatabaseUnavailableError()
     }
   }
 
@@ -78,7 +80,7 @@ export class ProjectRepository {
     } catch (error) {
       if (error instanceof DatabaseUnavailableError) throw error
       if (error instanceof ProjectOperationDeniedError) throw error
-      throw new ProjectOperationDeniedError()
+      throw new DatabaseUnavailableError()
     }
   }
 
@@ -100,7 +102,7 @@ export class ProjectRepository {
     } catch (error) {
       if (error instanceof DatabaseUnavailableError) throw error
       if (error instanceof ProjectOperationDeniedError) throw error
-      throw new ProjectOperationDeniedError()
+      throw new DatabaseUnavailableError()
     }
   }
 
@@ -114,7 +116,8 @@ export class ProjectRepository {
       return rows.map((row) => this.toProject(row))
     } catch (error) {
       if (error instanceof DatabaseUnavailableError) throw error
-      throw new ProjectOperationDeniedError()
+      if (error instanceof ProjectOperationDeniedError) throw error
+      throw new DatabaseUnavailableError()
     }
   }
 
@@ -134,7 +137,8 @@ export class ProjectRepository {
       return rows.map((row) => this.toProject(row))
     } catch (error) {
       if (error instanceof DatabaseUnavailableError) throw error
-      throw new ProjectOperationDeniedError()
+      if (error instanceof ProjectOperationDeniedError) throw error
+      throw new DatabaseUnavailableError()
     }
   }
 
@@ -150,7 +154,7 @@ export class ProjectRepository {
     } catch (error) {
       if (error instanceof DatabaseUnavailableError) throw error
       if (error instanceof ProjectOperationDeniedError) throw error
-      throw new ProjectOperationDeniedError()
+      throw new DatabaseUnavailableError()
     }
   }
 
