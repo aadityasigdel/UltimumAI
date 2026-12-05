@@ -7,7 +7,7 @@ describe('provider browsing surface', () => {
   it('offers manual provider browsing controls beside the local workspace', () => {
     const markup = renderToStaticMarkup(createElement(App))
 
-    expect(markup).toContain('UltimumAI P2')
+    expect(markup).toContain('UltimumAI P3')
     expect(markup).toContain('Provider websites')
     expect(markup).toContain('Manual browsing only')
     expect(markup).toContain('Open ChatGPT')

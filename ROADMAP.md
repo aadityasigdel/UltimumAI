@@ -1,6 +1,6 @@
 # UAW Roadmap
 
-**Status:** P0 approved/complete; P1 implemented; P2 partial with MCP blocked; P3-001 designed but not implemented; P3-002 deferred; P4 not started. P5-P10 are roadmap-level work only.
+**Status:** P0 approved/complete; P1 implemented; P2 partial with MCP blocked; P3-001 implemented; P3-002 deferred; P4 not started. P5-P10 are roadmap-level work only.
 
 UAW is built in dependency-ordered phases. Provider websites remain the reasoning interfaces; provider APIs are not the core integration. Any automated provider behavior stays disabled until human-reviewed, provider-specific permission evidence and demonstrated technical feasibility cover the exact capability.
 
@@ -11,7 +11,7 @@ UAW is built in dependency-ordered phases. Provider websites remain the reasonin
 | P0 | Repository and foundation documentation | Approved/complete | Task 6 consistency review and user approval |
 | P1 | Electron shell, projects, isolated provider surfaces, local security baseline | Implemented | Windows 11 prototype, IPC/provider isolation tests |
 | P2 | Context, memory, skills, imports, and first read-only MCP slice | Partial; MCP blocked | Project isolation and local workflow evidence |
-| P3 | Permission-gated assisted provider workflows and sensitive local actions | P3-001 designed/not implemented; P3-002 deferred | Approved P3-001 design, human-reviewed provider records, and technical compatibility tests |
+| P3 | Permission-gated assisted provider workflows and sensitive local actions | P3-001 implemented; P3-002 deferred | P3 unit/IPC/E2E evidence-gate tests and local maintainer evidence UI |
 | P4 | Windows packaging, updates, accessibility, backup, and portability | Not started | Signed package, migration/backup recovery, accessibility checks |
 | P5 | Advanced memory retrieval and context ranking | Roadmap-level work only | Provenance, retention, and retrieval-quality benchmarks |
 | P6 | Developer workspace integrations | Roadmap-level work only | Project-scoped Git/filesystem evidence and authorization tests |
@@ -28,7 +28,7 @@ UAW is built in dependency-ordered phases. Provider websites remain the reasonin
 - `TASK-P2-001` — Context capsules and manual provider handoff. Dependencies: P1. Links: `REQ-CTX-001`–`REQ-CTX-003`, `REQ-PROV-002`. Status: Partial; local workflows implemented.
 - `TASK-P2-002` — Memory and data-only skills. Dependencies: P1. Links: `REQ-MEM-001`–`REQ-MEM-003`, `REQ-SKL-001`–`REQ-SKL-003`. Status: Partial; local workflows implemented.
 - `TASK-P2-003` — Read-only project-scoped MCP test server. Dependencies: P1; OS sandbox gate. Links: `REQ-MCP-001`–`REQ-MCP-004`. Status: Blocked.
-- `TASK-P3-001` — Permission evidence and capability-state workflow. Dependencies: P1. Links: `REQ-PROV-004`, `REQ-PROV-005`, `REQ-REL-003`. Status: Approved design; not implemented.
+- `TASK-P3-001` — Permission evidence and capability-state workflow. Dependencies: P1. Links: `REQ-PROV-004`, `REQ-PROV-005`, `REQ-REL-003`. Status: Implemented; no provider has verified capability evidence.
 - `TASK-P3-002` — Assisted/manual return and sensitive local approvals. Dependencies: P2 and P3-001. Links: `REQ-CTX-003`, `REQ-MCP-003`. Status: Deferred.
 - `TASK-P4-001` — Windows packaging, migration, backup, and accessibility. Dependencies: P1-P3. Links: `REQ-COMPAT-001`, `REQ-ACCESS-001`–`REQ-ACCESS-003`, `REQ-REL-002`. Status: Not started.
 - `TASK-P5-001` — Retrieval, ranking, retention, and provenance. Dependencies: P2. Links: `REQ-MEM-001`, `REQ-MEM-002`, `REQ-PERF-002`.
