@@ -35,6 +35,14 @@ type ProviderControls = {
 
 const PROJECT_ID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
+const PROJECT_CHANNELS = new Set([
+  'project:list',
+  'project:create',
+  'project:open',
+  'project:rename',
+  'project:archive'
+])
+const PROVIDER_CHANNELS = new Set(['provider:list', 'provider:open', 'provider:close'])
 const DENIED: { ok: false; error: { code: 'PROJECT_DENIED' } } = {
   ok: false,
   error: { code: 'PROJECT_DENIED' }
@@ -108,6 +116,10 @@ export class IpcAuthorization {
   ): Promise<
     AppHealth | ProjectResult | ProjectListResult | ProviderOperationResult | ReturnType<typeof failure>
   > {
+    if (!this.isTrustedSender(event)) return Promise.resolve(DENIED)
+    if (PROVIDER_CHANNELS.has(channel)) return this.handleRequest(channel, event, args)
+    if (!PROJECT_CHANNELS.has(channel)) return this.handleRequest(channel, event, args)
+
     const result = this.commandQueue.then(
       () => this.handleRequest(channel, event, args),
       () => this.handleRequest(channel, event, args)

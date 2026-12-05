@@ -178,6 +178,45 @@ describe('project IPC authorization', () => {
     })
   })
 
+  it('keeps project IPC responsive while provider navigation is pending', async () => {
+    const { authorization, event, projects, providers } = createHarness()
+    let finishOpen: ((loaded: boolean) => void) | undefined
+    providers.openProviderView.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finishOpen = resolve
+        })
+    )
+
+    let providerOpenSettled = false
+    const providerOpen = authorization
+      .handle('provider:open', event(), { provider: 'chatgpt' })
+      .then((result) => {
+        providerOpenSettled = true
+        return result
+      })
+    const projectList = authorization.handle('project:list', event())
+    let didProjectListResolve = false
+    const projectListResult = await Promise.race([
+      projectList.then((result) => {
+        didProjectListResolve = true
+        return result
+      }),
+      new Promise<undefined>((resolve) => setTimeout(() => resolve(undefined), 50))
+    ])
+
+    expect(didProjectListResolve).toBe(true)
+    expect(projectListResult).toEqual({ ok: true, value: [project(alphaId, 'Alpha')] })
+    expect(projects.list).toHaveBeenCalledOnce()
+    expect(providerOpenSettled).toBe(false)
+
+    finishOpen?.(true)
+    await expect(providerOpen).resolves.toEqual({
+      ok: true,
+      value: { providerId: 'chatgpt', status: 'open' }
+    })
+  })
+
   it('reports provider navigation failure without exposing provider error details', async () => {
     const { authorization, event, providers } = createHarness()
     providers.openProviderView.mockResolvedValue(false)
