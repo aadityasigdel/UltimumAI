@@ -2,8 +2,11 @@ import { readFileSync } from 'node:fs'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const electronMocks = vi.hoisted(() => {
-  const windows: Array<{ options: { webPreferences: Record<string, unknown> } }> = []
-  const handlers = new Map<string, unknown>()
+  const windows: Array<{
+    options: { webPreferences: Record<string, unknown> }
+    webContents: { mainFrame: { url: string }; isDestroyed: () => boolean }
+  }> = []
+  const handlers = new Map<string, (...args: unknown[]) => unknown>()
   const exposedGlobals: Record<string, unknown> = {}
 
   return {
@@ -13,21 +16,38 @@ const electronMocks = vi.hoisted(() => {
     app: {
       whenReady: vi.fn(() => Promise.resolve()),
       on: vi.fn(),
-      quit: vi.fn()
+      quit: vi.fn(),
+      getPath: vi.fn(() => 'C:\\uaw-test')
     },
     ipcMain: {
-      handle: vi.fn((channel: string, handler: unknown) => handlers.set(channel, handler))
+      handle: vi.fn((channel: string, handler: (...args: unknown[]) => unknown) =>
+        handlers.set(channel, handler)
+      )
     },
     contextBridge: {
       exposeInMainWorld: vi.fn((key: string, value: unknown) => {
         exposedGlobals[key] = value
       })
     },
-    ipcRenderer: {
-      invoke: vi.fn(() => Promise.resolve({ status: 'ok' }))
+    ipcRenderer: { invoke: vi.fn(() => Promise.resolve({ status: 'ok' })) },
+    projects: {
+      list: vi.fn(async () => ({ ok: true, value: [] })),
+      create: vi.fn(async () => ({ ok: true, value: {} })),
+      open: vi.fn(async () => ({ ok: true, value: {} })),
+      rename: vi.fn(async () => ({ ok: true, value: {} })),
+      archive: vi.fn(async () => ({ ok: true, value: {} })),
+      close: vi.fn(async () => {})
     }
   }
 })
+
+vi.mock('../src/main/database/DatabaseWorkerClient', () => ({
+  DatabaseWorkerClient: class {
+    constructor() {
+      return electronMocks.projects
+    }
+  }
+}))
 
 vi.mock('electron', () => ({
   app: electronMocks.app,
@@ -35,14 +55,29 @@ vi.mock('electron', () => ({
   contextBridge: electronMocks.contextBridge,
   ipcRenderer: electronMocks.ipcRenderer,
   BrowserWindow: class {
+    public webContents: { mainFrame: { url: string }; isDestroyed: () => boolean }
+    private readonly frame: { url: string }
+
     constructor(public options: { webPreferences: Record<string, unknown> }) {
-      electronMocks.windows.push({ options })
+      this.frame = { url: '' }
+      this.webContents = {
+        mainFrame: this.frame,
+        isDestroyed: vi.fn(() => false)
+      }
+      electronMocks.windows.push({ options, webContents: this.webContents })
     }
 
-    loadURL = vi.fn()
-    loadFile = vi.fn()
+    loadURL = vi.fn((url: string) => {
+      this.frame.url = url
+      return Promise.resolve()
+    })
+    loadFile = vi.fn((path: string) => {
+      this.frame.url = `file:///${path.replace(/\\/g, '/')}`
+      return Promise.resolve()
+    })
     on = vi.fn()
     isDestroyed = vi.fn(() => false)
+    getContentBounds = vi.fn(() => ({ width: 1200, height: 800 }))
   }
 }))
 
@@ -78,21 +113,40 @@ describe('Electron foundation smoke', () => {
       nodeIntegration: false,
       sandbox: true
     })
-    expect([...electronMocks.handlers.keys()]).toEqual(['app:health'])
+    expect([...electronMocks.handlers.keys()]).toEqual([
+      'app:health',
+      'project:list',
+      'project:create',
+      'project:open',
+      'project:rename',
+      'project:archive'
+    ])
 
-    const healthCheck = electronMocks.handlers.get('app:health') as () => unknown
-    expect(await healthCheck()).toEqual({ status: 'ok' })
+    const window = electronMocks.windows[0]
+    const healthCheck = electronMocks.handlers.get('app:health')
+    expect(await healthCheck?.({
+      sender: window.webContents,
+      senderFrame: window.webContents.mainFrame
+    })).toEqual({ status: 'ok' })
   })
 
-  it('exposes only the health API through the uaw preload bridge', async () => {
+  it('exposes only the typed health and project APIs through the preload bridge', async () => {
     await import('../src/preload/index')
 
     expect(electronMocks.contextBridge.exposeInMainWorld).toHaveBeenCalledTimes(1)
     expect(Object.keys(electronMocks.exposedGlobals)).toEqual(['uaw'])
 
-    const uawApi = electronMocks.exposedGlobals.uaw as { health: () => Promise<unknown> }
-    expect(Object.keys(uawApi)).toEqual(['health'])
+    const uawApi = electronMocks.exposedGlobals.uaw as {
+      health: () => Promise<unknown>
+      projects: Record<string, (...args: unknown[]) => Promise<unknown>>
+    }
+    expect(Object.keys(uawApi)).toEqual(['health', 'projects'])
+    expect(Object.keys(uawApi.projects)).toEqual(['list', 'create', 'open', 'rename', 'archive'])
     await expect(uawApi.health()).resolves.toEqual({ status: 'ok' })
     expect(electronMocks.ipcRenderer.invoke).toHaveBeenCalledWith('app:health')
+    await uawApi.projects.open('11111111-1111-4111-8111-111111111111')
+    expect(electronMocks.ipcRenderer.invoke).toHaveBeenLastCalledWith('project:open', {
+      projectId: '11111111-1111-4111-8111-111111111111'
+    })
   })
 })
