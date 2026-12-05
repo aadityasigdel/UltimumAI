@@ -38,7 +38,7 @@ UAW is built in dependency-ordered phases. Provider websites remain the reasonin
 - `TASK-P9-001` — Reliability, performance, observability, and compatibility hardening. Dependencies: P4-P8. Links: `REQ-PERF-001`, `REQ-PERF-002`, `REQ-REL-001`–`REQ-REL-003`, `REQ-COMPAT-002`, `REQ-COMPAT-003`.
 - `TASK-P10-001` — Release readiness and rollback. Dependencies: P9. Links: all applicable exit requirements.
 
-The Task 2 dependency cycle `REQ-PROV-004` ↔ `REQ-REL-003` is a documentation review issue, not a roadmap dependency: neither requirement may make an implementation task circular. Task 6 will resolve the requirement-edge by selecting the authoritative dependency direction.
+The revalidation requirement `REQ-REL-003` depends on permission evidence `REQ-PROV-005`, not on the capability gate `REQ-PROV-004`; this keeps provider revalidation from creating a circular requirement dependency.
 
 ## Detailed task headings
 

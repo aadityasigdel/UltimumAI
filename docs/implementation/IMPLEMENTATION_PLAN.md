@@ -55,4 +55,4 @@
 - Requirement links: `REQ-MCP-001`–`REQ-MCP-004`, `REQ-SEC-002`.
 - Exit: OS sandbox and MCP security tests pass or server launch remains disabled.
 
-Later phase tasks are registered in [ROADMAP.md](../../ROADMAP.md). The cycle `REQ-PROV-004` ↔ `REQ-REL-003` remains a Task 6 requirement-dependency review item.
+Later phase tasks are registered in [ROADMAP.md](../../ROADMAP.md). Revalidation `REQ-REL-003` depends on evidence `REQ-PROV-005`, not on the provider capability gate `REQ-PROV-004`, so the roadmap has no circular provider-revalidation edge.
