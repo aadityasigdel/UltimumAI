@@ -81,11 +81,11 @@ export function ProvidersPanel() {
     setMessage(null)
     try {
       const result = await window.uaw.providers.open(provider)
-      if (isFailure(result)) {
+      if (!result.ok) {
         setMessage('Could not open this provider website.')
         return
       }
-      setActiveProvider(provider)
+      setActiveProvider(result.value.providerId)
     } catch {
       setMessage('Could not open this provider website.')
     } finally {

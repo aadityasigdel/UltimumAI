@@ -132,10 +132,14 @@ describe('project IPC authorization', () => {
 
   it('opens only allowlisted provider IDs without accepting renderer-supplied URLs', async () => {
     const { authorization, event, providers } = createHarness()
+    providers.openProviderView.mockResolvedValue(true)
 
     await expect(
       authorization.handle('provider:open', event(), { provider: 'chatgpt' })
-    ).resolves.toEqual({ ok: true })
+    ).resolves.toEqual({
+      ok: true,
+      value: { providerId: 'chatgpt', status: 'open' }
+    })
     expect(providers.openProviderView).toHaveBeenCalledWith('chatgpt')
 
     await expect(
@@ -148,6 +152,42 @@ describe('project IPC authorization', () => {
       authorization.handle('provider:open', event(), { provider: 'unknown' })
     ).resolves.toEqual({ ok: false, error: { code: 'PROVIDER_DENIED' } })
     expect(providers.openProviderView).toHaveBeenCalledOnce()
+  })
+
+  it('does not resolve provider open IPC before navigation finishes', async () => {
+    const { authorization, event, providers } = createHarness()
+    let finishOpen: ((loaded: boolean) => void) | undefined
+    providers.openProviderView.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          finishOpen = resolve
+        })
+    )
+    const opening = authorization.handle('provider:open', event(), { provider: 'chatgpt' })
+    let settled = false
+    void opening.then(() => {
+      settled = true
+    })
+
+    await Promise.resolve()
+    expect(settled).toBe(false)
+    finishOpen?.(true)
+    await expect(opening).resolves.toEqual({
+      ok: true,
+      value: { providerId: 'chatgpt', status: 'open' }
+    })
+  })
+
+  it('reports provider navigation failure without exposing provider error details', async () => {
+    const { authorization, event, providers } = createHarness()
+    providers.openProviderView.mockResolvedValue(false)
+
+    await expect(
+      authorization.handle('provider:open', event(), { provider: 'chatgpt' })
+    ).resolves.toEqual({
+      ok: false,
+      error: { code: 'PROVIDER_LOAD_FAILED' }
+    })
   })
 
   it('closes only an allowlisted provider view', async () => {
