@@ -57,6 +57,13 @@ const appApi = Object.freeze({
     capsuleHandoffRecords: (projectId: string, capsuleId: string, revisionId: string) =>
       ipcRenderer.invoke('p2:capsule:handoff-records', { projectId, capsuleId, revisionId })
   }),
+  p3: Object.freeze({
+    listStates: () => ipcRenderer.invoke('p3:evidence:list'),
+    recordPermission: (draft: unknown) =>
+      ipcRenderer.invoke('p3:permission:record', draft),
+    recordCapability: (draft: unknown) =>
+      ipcRenderer.invoke('p3:capability:record', draft)
+  }),
   providers: Object.freeze({
     open: (provider: Parameters<UawApi['providers']['open']>[0]) =>
       ipcRenderer.invoke('provider:open', { provider }),
