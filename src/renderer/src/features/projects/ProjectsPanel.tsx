@@ -42,15 +42,26 @@ export function projectsReducer(
   action: ProjectsPanelAction
 ): ProjectsPanelState {
   switch (action.type) {
-    case 'loaded':
+    case 'loaded': {
+      const activeProjectId = action.projects.some((project) => project.id === state.activeProjectId)
+        ? state.activeProjectId
+        : null
+      const activeProjectChanged = activeProjectId !== state.activeProjectId
       return {
         ...state,
         phase: 'ready',
         projects: action.projects,
-        activeProjectId: action.projects.some((project) => project.id === state.activeProjectId)
-          ? state.activeProjectId
-          : null
+        activeProjectId,
+        ...(activeProjectChanged
+          ? {
+              createDraft: '',
+              editingProjectId: null,
+              renameDraft: '',
+              message: null
+            }
+          : {})
       }
+    }
     case 'load-failed':
       return {
         ...state,
