@@ -185,7 +185,7 @@ Expected: FAIL because authorization/UI modules are missing.
 
 - [ ] **Step 2: Implement narrow IPC contracts**
 
-Register only create, open, rename, archive, and health actions. Validate sender frame/window, exact payload, and active project ID. Add explicit denials and sanitized diagnostics.
+Register only project list, create, open, rename, archive, and health actions. List is a read-only project-index operation and does not expose another project's records. Validate sender frame/window, exact payload, and active project ID. Add explicit denials and sanitized diagnostics.
 
 - [ ] **Step 3: Implement project UI**
 
