@@ -1,6 +1,6 @@
 # UAW Phase 0 Foundation Design
 
-**Status:** Proposed for review  
+**Status:** Proposed for review
 **Date:** 2026-12-03
 
 ## Intent
