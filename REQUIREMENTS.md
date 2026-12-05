@@ -452,7 +452,7 @@ These are sequencing labels, not schedules or claims of delivery. The requiremen
 - **Phase:** P3
 - **Provider-term-dependent:** **Yes — current provider terms, scope, and capability.**
 - **Rationale:** Terms and provider UI behavior can change after an initial review.
-- **Dependencies:** REQ-PROV-004, REQ-PROV-005.
+- **Dependencies:** REQ-PROV-005.
 - **Acceptance criteria:** Each automated capability has a review date and re-review trigger; stale, changed, or unresolved evidence returns the capability to disabled pending human review.
 - **Verification method:** Simulate expired/changed records and verify fail-closed behavior and audit history.
 
