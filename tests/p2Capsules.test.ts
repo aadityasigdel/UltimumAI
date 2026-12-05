@@ -146,6 +146,50 @@ describe('P2 context capsules', () => {
     }
   })
 
+  it('rejects arbitrary content replacements disguised as source redaction', () => {
+    const database = new DatabaseClient(':memory:')
+    database.open()
+    try {
+      const localProjectId = new ProjectRepository(database).create('Capsule redaction guard').id
+      const capsule = new CapsuleRepository(database).create(localProjectId, {
+        name: 'Redaction guard',
+        sources: [],
+        userText: 'Original snapshot'
+      })
+
+      expect(() =>
+        database
+          .prepare(
+            "UPDATE context_capsule_revisions SET content = ?, review_state = 'redacted' WHERE id = ?"
+          )
+          .run('Forged replacement', capsule.id)
+      ).toThrow()
+    } finally {
+      database.close()
+    }
+  })
+
+  it('rejects review-state-only redaction changes to immutable revisions', () => {
+    const database = new DatabaseClient(':memory:')
+    database.open()
+    try {
+      const localProjectId = new ProjectRepository(database).create('Capsule review guard').id
+      const capsule = new CapsuleRepository(database).create(localProjectId, {
+        name: 'Review guard',
+        sources: [],
+        userText: 'Original snapshot'
+      })
+
+      expect(() =>
+        database
+          .prepare("UPDATE context_capsule_revisions SET review_state = 'redacted' WHERE id = ?")
+          .run(capsule.id)
+      ).toThrow()
+    } finally {
+      database.close()
+    }
+  })
+
   it('denies cross-project capsule reads and edits', async () => {
     const client = new DatabaseWorkerClient(':memory:')
     clients.push(client)

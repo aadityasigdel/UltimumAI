@@ -37,7 +37,30 @@ WHEN NEW.id <> OLD.id
   OR NEW.project_id <> OLD.project_id
   OR NEW.revision <> OLD.revision
   OR NEW.created_at <> OLD.created_at
-  OR (NEW.content <> OLD.content AND NEW.review_state <> 'redacted')
+  OR (
+    NEW.content <> OLD.content
+    AND NOT (
+      NEW.review_state = 'redacted'
+      AND EXISTS (
+        SELECT 1
+        FROM context_capsule_sources s
+        JOIN context_capsule_source_snapshots d ON d.source_ref_id = s.id
+        WHERE s.revision_id = OLD.id
+          AND s.deletion_state = 'deleted'
+          AND d.content_snapshot <> ''
+          AND NEW.content = replace(
+            replace(OLD.content, d.rendered_block, d.redacted_block),
+            d.content_snapshot,
+            '[Deleted source content redacted]'
+          )
+      )
+    )
+  )
+  OR (
+    NEW.review_state <> OLD.review_state
+    AND NEW.content = OLD.content
+    AND NEW.review_state <> 'reviewed'
+  )
 BEGIN
   SELECT RAISE(ABORT, 'capsule revisions are immutable except for redaction');
 END;
