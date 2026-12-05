@@ -9,7 +9,8 @@ export declare class DatabaseEngine {
     databasePath: string,
     initialMigration: string,
     workflowMigration?: string | null,
-    capsuleMigration?: string | null
+    capsuleMigration?: string | null,
+    providerEvidenceMigration?: string | null
   )
   open(): void
   close(): void
