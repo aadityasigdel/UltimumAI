@@ -1,9 +1,18 @@
 import { Worker } from 'node:worker_threads'
 import initialMigration from './migrations/001_initial.sql?raw'
 import workflowMigration from './migrations/002_p2_workflows.sql?raw'
+import capsuleMigration from './migrations/003_p2_capsule_handoff.sql?raw'
 import { DatabaseUnavailableError, ProjectOperationDeniedError } from './errors.mjs'
 import type { Project } from '../projects/ProjectRepository'
 import type { ImportMetadata, ImportedConversation } from '../workflows/ConversationRepository'
+import type {
+  CapsuleDraft,
+  CapsuleEdit,
+  CapsuleHandoff,
+  CapsuleHandoffOperation,
+  CapsuleHandoffRecord,
+  CapsuleRevision
+} from '../workflows/CapsuleRepository'
 import type { MemoryDraft, MemoryEdit, MemoryItem, MemoryVersion } from '../workflows/MemoryRepository'
 import type {
   SelectedSkill,
@@ -30,7 +39,7 @@ export class DatabaseWorkerClient {
 
   constructor(databasePath: string) {
     this.worker = new Worker(new URL('./DatabaseWorker.mjs', import.meta.url), {
-      workerData: { databasePath, initialMigration, workflowMigration }
+      workerData: { databasePath, initialMigration, workflowMigration, capsuleMigration }
     })
     this.worker.on('message', (response: WorkerResponse) => this.onMessage(response))
     this.worker.on('error', () => this.failPending())
@@ -103,6 +112,66 @@ export class DatabaseWorkerClient {
 
   listConversations(projectId: string): Promise<ImportedConversation[]> {
     return this.request<ImportedConversation[]>('listConversations', { projectId })
+  }
+
+  deleteConversation(projectId: string, conversationId: string): Promise<void> {
+    return this.request<void>('deleteConversation', { projectId, conversationId })
+  }
+
+  createCapsule(projectId: string, input: CapsuleDraft): Promise<CapsuleRevision> {
+    return this.request<CapsuleRevision>('createCapsule', { projectId, input })
+  }
+
+  editCapsule(projectId: string, capsuleId: string, input: CapsuleEdit): Promise<CapsuleRevision> {
+    return this.request<CapsuleRevision>('editCapsule', { projectId, capsuleId, input })
+  }
+
+  getCapsuleRevision(
+    projectId: string,
+    capsuleId: string,
+    revision: number
+  ): Promise<CapsuleRevision | null> {
+    return this.request<CapsuleRevision | null>('getCapsuleRevision', {
+      projectId,
+      capsuleId,
+      revision
+    })
+  }
+
+  reviewCapsule(
+    projectId: string,
+    capsuleId: string,
+    revisionId: string
+  ): Promise<CapsuleRevision> {
+    return this.request<CapsuleRevision>('reviewCapsule', {
+      projectId,
+      capsuleId,
+      revisionId
+    })
+  }
+
+  capsuleHandoff(
+    projectId: string,
+    capsuleId: string,
+    revisionId: string,
+    operation: CapsuleHandoffOperation
+  ): Promise<CapsuleHandoff> {
+    return this.request<CapsuleHandoff>('capsuleHandoff', {
+      projectId,
+      capsuleId,
+      revisionId,
+      operation
+    })
+  }
+
+  capsuleHandoffRecords(
+    projectId: string,
+    capsuleId: string
+  ): Promise<CapsuleHandoffRecord[]> {
+    return this.request<CapsuleHandoffRecord[]>('capsuleHandoffRecords', {
+      projectId,
+      capsuleId
+    })
   }
 
   createMemory(projectId: string, input: MemoryDraft): Promise<MemoryItem> {

@@ -122,6 +122,13 @@ Commit: `feat(p2): add data-only project skills`
 ### Task 3: Context capsules and manual handoff
 
 **Files:**
+- Create: `src/main/database/migrations/003_p2_capsule_handoff.sql`
+- Modify: `src/main/database/DatabaseEngine.mjs`
+- Modify: `src/main/database/DatabaseEngine.d.mts`
+- Modify: `src/main/database/DatabaseClient.ts`
+- Modify: `src/main/database/DatabaseWorkerClient.ts`
+- Modify: `tests/databaseWorker.test.ts`
+- Modify: `tests/sqliteCompatibility.test.ts`
 - Create: `src/main/workflows/CapsuleRepository.ts`
 - Create: `src/main/workflows/CapsuleService.ts`
 - Create: `src/renderer/src/features/p2/CapsulePanel.tsx`
@@ -140,9 +147,9 @@ Assert capsule source provenance, exact snapshot review, new revision on edit, p
 Run: `npm test -- --run tests/p2Capsules.test.ts tests/p2Export.test.ts`
 Expected: FAIL because capsule modules do not exist.
 
-- [ ] **Step 2: Implement capsule repository and service**
+- [ ] **Step 2: Add the capsule migration and implement repository/service**
 
-Create immutable capsule revisions with source references and exact text snapshots. On source deletion, redact deleted source content while retaining capsule/deletion provenance.
+Add the capsule handoff schema as migration 003. Create immutable capsule revisions with source references and exact text snapshots. On source deletion, redact deleted source content while retaining capsule/deletion provenance. Keep all reads/writes behind the database worker.
 
 - [ ] **Step 3: Implement review and handoff UI**
 
