@@ -83,6 +83,60 @@ describe('P2 IPC authorization', () => {
     expect(memory.search).toHaveBeenCalledWith(alphaId, 'Alpha')
   })
 
+  it('rejects unknown fields inside nested workflow drafts and edits', async () => {
+    const { p2, event, imports, memory, skills, capsules } = createHarness()
+    const capsuleId = '33333333-3333-4333-8333-333333333333'
+
+    await expect(p2.handle('p2:import:text', event(), {
+      projectId: alphaId,
+      content: 'Imported text',
+      metadata: { source: 'user paste', unexpected: 'ignored by service' }
+    })).resolves.toEqual(denied)
+    await expect(p2.handle('p2:memory:create', event(), {
+      projectId: alphaId,
+      draft: { content: 'Memory', source: 'user', unexpected: 'ignored by service' }
+    })).resolves.toEqual(denied)
+    await expect(p2.handle('p2:memory:edit', event(), {
+      projectId: alphaId,
+      memoryId: capsuleId,
+      edit: { content: 'Edited memory', unexpected: 'ignored by service' }
+    })).resolves.toEqual(denied)
+    await expect(p2.handle('p2:skills:create', event(), {
+      projectId: alphaId,
+      draft: {
+        name: 'Skill',
+        content: 'Plain text',
+        source: 'user',
+        unexpected: 'ignored by service'
+      }
+    })).resolves.toEqual(denied)
+    await expect(p2.handle('p2:skills:update', event(), {
+      projectId: alphaId,
+      skillId: capsuleId,
+      edit: { content: 'Edited skill', unexpected: 'ignored by service' }
+    })).resolves.toEqual(denied)
+    await expect(p2.handle('p2:capsule:create', event(), {
+      projectId: alphaId,
+      draft: {
+        name: 'Capsule',
+        sources: [{ type: 'conversation', id: capsuleId, unexpected: true }]
+      }
+    })).resolves.toEqual(denied)
+    await expect(p2.handle('p2:capsule:edit', event(), {
+      projectId: alphaId,
+      capsuleId,
+      edit: { userText: 'Edited capsule', unexpected: 'ignored by service' }
+    })).resolves.toEqual(denied)
+
+    expect(imports.importText).not.toHaveBeenCalled()
+    expect(memory.create).not.toHaveBeenCalled()
+    expect(memory.edit).not.toHaveBeenCalled()
+    expect(skills.create).not.toHaveBeenCalled()
+    expect(skills.update).not.toHaveBeenCalled()
+    expect(capsules.create).not.toHaveBeenCalled()
+    expect(capsules.edit).not.toHaveBeenCalled()
+  })
+
   it('keeps imports, memory, skills, and capsules project isolated', async () => {
     const { p2, event, imports, memory, skills, capsules } = createHarness()
 

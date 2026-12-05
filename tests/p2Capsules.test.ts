@@ -146,6 +146,36 @@ describe('P2 context capsules', () => {
     }
   })
 
+  it('returns handoff records for the requested capsule revision only', () => {
+    const database = new DatabaseClient(':memory:')
+    database.open()
+    try {
+      const projectId = new ProjectRepository(database).create('Revision records').id
+      const capsules = new CapsuleRepository(database)
+      const firstRevision = capsules.create(projectId, {
+        name: 'Revision records',
+        sources: [],
+        userText: 'First snapshot'
+      })
+      capsules.review(projectId, firstRevision.capsuleId, firstRevision.id)
+      capsules.handoff(projectId, firstRevision.capsuleId, firstRevision.id, 'copy')
+      const secondRevision = capsules.edit(projectId, firstRevision.capsuleId, {
+        userText: 'Second snapshot'
+      })
+      capsules.review(projectId, secondRevision.capsuleId, secondRevision.id)
+      capsules.handoff(projectId, secondRevision.capsuleId, secondRevision.id, 'export')
+
+      expect(capsules.handoffRecords(projectId, firstRevision.capsuleId, firstRevision.id).map(
+        ({ revisionId }) => revisionId
+      )).toEqual([firstRevision.id])
+      expect(capsules.handoffRecords(projectId, secondRevision.capsuleId, secondRevision.id).map(
+        ({ revisionId }) => revisionId
+      )).toEqual([secondRevision.id])
+    } finally {
+      database.close()
+    }
+  })
+
   it('rejects arbitrary content replacements disguised as source redaction', () => {
     const database = new DatabaseClient(':memory:')
     database.open()
