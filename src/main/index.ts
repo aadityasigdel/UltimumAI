@@ -5,6 +5,11 @@ import { ProviderViewManager } from './providers/ProviderViewManager'
 import { DatabaseWorkerClient } from './database/DatabaseWorkerClient'
 import { ProjectService } from './projects/ProjectService'
 import { IpcAuthorization } from './ipc/IpcAuthorization'
+import { P2Ipc } from './ipc/P2Ipc'
+import { ImportService } from './workflows/ImportService'
+import { MemoryService } from './workflows/MemoryService'
+import { SkillService } from './workflows/SkillService'
+import { CapsuleService } from './workflows/CapsuleService'
 
 const currentDirectory = dirname(fileURLToPath(import.meta.url))
 const ipcChannels = [
@@ -15,7 +20,30 @@ const ipcChannels = [
   'project:rename',
   'project:archive',
   'provider:open',
-  'provider:close'
+  'provider:close',
+  'p2:mcp:status',
+  'p2:mcp:launch',
+  'p2:import:list',
+  'p2:import:text',
+  'p2:memory:search',
+  'p2:memory:create',
+  'p2:memory:edit',
+  'p2:memory:delete',
+  'p2:memory:versions',
+  'p2:skills:list',
+  'p2:skills:create',
+  'p2:skills:update',
+  'p2:skills:delete',
+  'p2:skills:versions',
+  'p2:skills:select',
+  'p2:skills:deselect',
+  'p2:skills:selected',
+  'p2:capsule:create',
+  'p2:capsule:edit',
+  'p2:capsule:get',
+  'p2:capsule:review',
+  'p2:capsule:handoff',
+  'p2:capsule:handoff-records'
 ] as const
 const denied = { ok: false, error: { code: 'PROJECT_DENIED' } }
 let databaseWorker: DatabaseWorkerClient | null = null
@@ -67,11 +95,22 @@ function createMainWindow(projectService: ProjectService): void {
     }
   })
   const providerViews = new ProviderViewManager(window)
+  const p2 = databaseWorker
+    ? new P2Ipc(
+        new ImportService(databaseWorker),
+        new MemoryService(databaseWorker),
+        new SkillService(databaseWorker),
+        new CapsuleService(databaseWorker),
+        window.webContents,
+        (url) => isTrustedRendererUrl(url, expectedRendererUrl)
+      )
+    : null
   const authorization = new IpcAuthorization(
     projectService,
     window.webContents,
     (url) => isTrustedRendererUrl(url, expectedRendererUrl),
-    providerViews
+    providerViews,
+    p2
   )
   activeAuthorization = authorization
   window.on('closed', () => {

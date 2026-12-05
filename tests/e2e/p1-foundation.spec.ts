@@ -21,7 +21,7 @@ test.describe('P1 foundation', () => {
 
     try {
       const page = await app.firstWindow()
-      await expect(page.getByRole('heading', { name: 'UltimumAI P1' })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'UltimumAI P2' })).toBeVisible()
       await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible()
       await expect(page.getByRole('heading', { name: 'Provider websites' })).toBeVisible()
       await expect.poll(() => page.evaluate(() => typeof window.uaw)).toBe('object')
@@ -34,12 +34,12 @@ test.describe('P1 foundation', () => {
 
       const nameInput = page.getByLabel('New project name')
       await nameInput.fill('P1 Foundation Smoke')
-      await page.getByRole('button', { name: 'Create project' }).click()
+      await page.getByRole('button', { name: 'Create project', exact: true }).click()
       const firstProject = page.locator('li').filter({ hasText: 'P1 Foundation Smoke' })
       await expect(firstProject).toContainText('(active)')
 
       await nameInput.fill('P1 Second Project')
-      await page.getByRole('button', { name: 'Create project' }).click()
+      await page.getByRole('button', { name: 'Create project', exact: true }).click()
       await expect(page.locator('li').filter({ hasText: 'P1 Second Project' })).toContainText(
         '(active)'
       )
@@ -84,7 +84,7 @@ test.describe('P1 foundation', () => {
 
     try {
       const page = await app.firstWindow()
-      await expect(page.getByRole('heading', { name: 'UltimumAI P1' })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'UltimumAI P2' })).toBeVisible()
       await expect(page.getByRole('alert')).toContainText('Local database unavailable.')
 
       const result = await page.evaluate(() =>
@@ -94,7 +94,7 @@ test.describe('P1 foundation', () => {
         ok: false,
         error: { code: 'DATABASE_UNAVAILABLE' }
       })
-      await expect(page.getByRole('button', { name: 'Create project' })).toHaveCount(0)
+      await expect(page.getByRole('button', { name: 'Create project', exact: true })).toHaveCount(0)
     } finally {
       await app.close()
       await rm(userDataPath, { recursive: true, force: true })

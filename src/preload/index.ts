@@ -3,6 +3,60 @@ import type { UawApi } from './contracts'
 
 const appApi = Object.freeze({
   health: () => ipcRenderer.invoke('app:health'),
+  p2: Object.freeze({
+    mcpStatus: () => ipcRenderer.invoke('p2:mcp:status'),
+    importText: (projectId: string, content: string, metadata?: Parameters<UawApi['p2']['importText']>[2]) =>
+      ipcRenderer.invoke('p2:import:text', { projectId, content, ...(metadata ? { metadata } : {}) }),
+    listImports: (projectId: string) =>
+      ipcRenderer.invoke('p2:import:list', { projectId }),
+    searchMemory: (projectId: string, query: string) =>
+      ipcRenderer.invoke('p2:memory:search', { projectId, query }),
+    createMemory: (projectId: string, draft: unknown) =>
+      ipcRenderer.invoke('p2:memory:create', { projectId, draft }),
+    editMemory: (projectId: string, memoryId: string, edit: unknown) =>
+      ipcRenderer.invoke('p2:memory:edit', { projectId, memoryId, edit }),
+    deleteMemory: (projectId: string, memoryId: string) =>
+      ipcRenderer.invoke('p2:memory:delete', { projectId, memoryId }),
+    memoryVersions: (projectId: string, memoryId: string) =>
+      ipcRenderer.invoke('p2:memory:versions', { projectId, memoryId }),
+    listSkills: (projectId: string) =>
+      ipcRenderer.invoke('p2:skills:list', { projectId }),
+    createSkill: (projectId: string, draft: unknown) =>
+      ipcRenderer.invoke('p2:skills:create', { projectId, draft }),
+    updateSkill: (projectId: string, skillId: string, edit: unknown) =>
+      ipcRenderer.invoke('p2:skills:update', { projectId, skillId, edit }),
+    deleteSkill: (projectId: string, skillId: string) =>
+      ipcRenderer.invoke('p2:skills:delete', { projectId, skillId }),
+    skillVersions: (projectId: string, skillId: string) =>
+      ipcRenderer.invoke('p2:skills:versions', { projectId, skillId }),
+    selectSkill: (projectId: string, skillId: string) =>
+      ipcRenderer.invoke('p2:skills:select', { projectId, skillId }),
+    deselectSkill: (projectId: string, skillId: string) =>
+      ipcRenderer.invoke('p2:skills:deselect', { projectId, skillId }),
+    selectedSkills: (projectId: string) =>
+      ipcRenderer.invoke('p2:skills:selected', { projectId }),
+    createCapsule: (projectId: string, draft: unknown) =>
+      ipcRenderer.invoke('p2:capsule:create', { projectId, draft }),
+    editCapsule: (projectId: string, capsuleId: string, edit: unknown) =>
+      ipcRenderer.invoke('p2:capsule:edit', { projectId, capsuleId, edit }),
+    getCapsule: (projectId: string, capsuleId: string, revision: number) =>
+      ipcRenderer.invoke('p2:capsule:get', { projectId, capsuleId, revision }),
+    reviewCapsule: (projectId: string, capsuleId: string, revisionId: string) =>
+      ipcRenderer.invoke('p2:capsule:review', { projectId, capsuleId, revisionId }),
+    handoffCapsule: (
+      projectId: string,
+      capsuleId: string,
+      revisionId: string,
+      operation: 'copy' | 'export'
+    ) => ipcRenderer.invoke('p2:capsule:handoff', {
+      projectId,
+      capsuleId,
+      revisionId,
+      operation
+    }),
+    capsuleHandoffRecords: (projectId: string, capsuleId: string, revisionId: string) =>
+      ipcRenderer.invoke('p2:capsule:handoff-records', { projectId, capsuleId, revisionId })
+  }),
   providers: Object.freeze({
     open: (provider: Parameters<UawApi['providers']['open']>[0]) =>
       ipcRenderer.invoke('provider:open', { provider }),

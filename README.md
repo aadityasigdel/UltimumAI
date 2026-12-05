@@ -2,7 +2,7 @@
 
 UltimumAI (UAW) is a proposed local-first desktop workspace for organizing AI-provider conversations, reusable context, project memory, skills, and locally authorized tools around the provider websites people already use.
 
-> **Project status:** the P1 foundation is implemented and its smoke suite is verified on Windows x64. The verified slice covers the Electron shell, project create/open/archive, manual open/close controls for isolated provider views, and database failure reporting. Provider views use fixed allowlisted entry URLs and sit beside the local workspace. The UI does not submit prompts, extract conversations, insert results, or automate providers. This is not a packaged or released application, and it does not imply support for capabilities outside that slice.
+> **Project status:** P1 is implemented and smoke-verified on Windows x64. P2 local-workflow repository/service work and read-only UI smoke coverage are partial and implemented, with MCP launch/status blocked until compatibility and OS-isolation evidence exists. The verified slice covers the Electron shell, project create/open/archive, manual open/close controls for isolated provider views, local conversation-import/memory/skill/capsule surfaces, and database failure reporting. Provider views use fixed allowlisted entry URLs and sit beside the local workspace. The UI does not submit prompts, scrape, extract conversations, insert results, run executable skills/plugins, or automate providers. Remote MCP is disabled. This is not a packaged or released application, and it does not imply support for capabilities outside that slice.
 
 ## Product direction
 
@@ -19,7 +19,7 @@ The planned capability catalog covers:
 - User-initiated conversation import, reusable data-only skills, and local MCP setup and approval.
 - Permission review, developer-workspace integrations, accessibility, and privacy controls.
 
-This catalog remains a planning baseline except for the narrow P1 behaviors listed above. P1 provides controls to open and close provider views at fixed entry URLs; live provider access and authentication are not covered by the smoke tests. Conversation import, memory, MCP, plugins, and the other listed capabilities are not verified as implemented. See the [Feature Catalog](docs/product/FEATURE_CATALOG.md), [User Flows](docs/product/USER_FLOWS.md), [UX Requirements](docs/product/UX_REQUIREMENTS.md), and [traceable requirements](REQUIREMENTS.md).
+This catalog remains a planning baseline except for the narrow P1 behaviors and partial P2 local-workflow slice listed above. P1 provides controls to open and close provider views at fixed entry URLs; live provider access and authentication are not covered by the smoke tests. P2 provides local-only import, memory, data-only project skills, and capsule review/copy/export surfaces with typed IPC and project isolation. MCP launch and remote MCP remain disabled. Plugins, executable skills, provider submission, scraping, extraction, and result insertion are not implemented. See the [Feature Catalog](docs/product/FEATURE_CATALOG.md), [User Flows](docs/product/USER_FLOWS.md), [UX Requirements](docs/product/UX_REQUIREMENTS.md), and [traceable requirements](REQUIREMENTS.md).
 
 ### Provider websites, not provider APIs
 
@@ -31,7 +31,7 @@ Local MCP hosting and locally authorized tools are separate from provider websit
 
 ## Screenshots
 
-Screenshots: **pending** — the P1 UI is covered by an automated Electron smoke test, but no screenshot artifact has been captured.
+Screenshots: **pending** — the P1/P2 UI is covered by automated Electron smoke tests, but no screenshot artifact has been captured.
 
 ## Proposed technology and platforms
 
@@ -49,7 +49,7 @@ The package scripts require Node.js/npm and the dependencies declared in the man
 | Install | **Not available** — no installer or packaged application. |
 | Develop/run | `npm run dev` is configured; Task 5 verified startup of the built Electron app, not the development server. |
 | Build/package | `npm run build` is verified on Windows x64. Packaging and release are not available. |
-| Test | `npm test` and `npm run test:e2e` are verified on Windows x64; the E2E scope is the P1 foundation smoke suite. |
+| Test | `npm test` and `npm run test:e2e` are verified on Windows x64 for the P1/P2 local-workflow scope; MCP implementation is not exercised or available. |
 | Configuration | No user-facing runtime configuration schema or settings file is provided. |
 
 The E2E suite verifies app startup, project create/open/archive, the manual-only provider panel, provider partition configuration, and project-operation denial during database failure. Unit tests cover provider IPC allowlisting, provider view sizing/teardown, and SQL execution failure classification. E2E does not navigate to live provider sites.
@@ -77,4 +77,4 @@ No application security contact, response SLA, or private disclosure process is 
 
 ## Current status
 
-Task 5 verifies the P1 Electron foundation smoke suite on Windows x64. The broader Phase 0 documentation foundation remains in progress; P1 is not packaged or released, and P2–P10 remain unstarted. See the [phase tracker](docs/implementation/PHASE_TRACKER.md) for the recorded scope.
+Task 5 verifies P1 and the P2 local-workflow smoke slice on Windows x64. The broader Phase 0 documentation foundation remains in progress; P1 is not packaged or released, P2 is partial, MCP is blocked, and P3–P10 remain unstarted. See the [phase tracker](docs/implementation/PHASE_TRACKER.md) for the recorded scope.
