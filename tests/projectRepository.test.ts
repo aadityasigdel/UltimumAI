@@ -6,6 +6,7 @@ import {
   ProjectOperationDeniedError,
   ProjectRepository
 } from '../src/main/projects/ProjectRepository'
+import { DatabaseWorkerClient } from '../src/main/database/DatabaseWorkerClient'
 import { ProjectService } from '../src/main/projects/ProjectService'
 
 const scratchPaths = new Set<string>()
@@ -97,19 +98,22 @@ describe('project repository', () => {
     second.close()
   })
 
-  it('returns denied database-outage results without repository operations succeeding', async () => {
-    const client = createMemoryClient()
-    const repository = new ProjectRepository(client)
-    const service = new ProjectService(repository)
-    client.close()
+  it('returns database-unavailable for opening a valid project ID during a database outage', async () => {
+    const path = join(process.cwd(), '.missing-database-directory', 'projects.sqlite')
+    const client = new DatabaseWorkerClient(path)
+    const service = new ProjectService(client)
 
-    await expect(service.create('Unavailable')).resolves.toEqual({
-      ok: false,
-      error: { code: 'DATABASE_UNAVAILABLE' }
-    })
-    await expect(service.open('missing-project')).resolves.toEqual({
-      ok: false,
-      error: { code: 'PROJECT_DENIED' }
-    })
+    try {
+      await expect(service.create('Unavailable')).resolves.toEqual({
+        ok: false,
+        error: { code: 'DATABASE_UNAVAILABLE' }
+      })
+      await expect(service.open('11111111-1111-4111-8111-111111111111')).resolves.toEqual({
+        ok: false,
+        error: { code: 'DATABASE_UNAVAILABLE' }
+      })
+    } finally {
+      await client.close()
+    }
   })
 })

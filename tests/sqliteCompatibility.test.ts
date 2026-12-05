@@ -1,8 +1,32 @@
 import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, unlinkSync, writeFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 import { DatabaseClient } from '../src/main/database/DatabaseClient'
+import { ProjectRepository } from '../src/main/projects/ProjectRepository'
+
+type TestDatabase = {
+  exec(sql: string): void
+  close(): void
+  prepare(sql: string): { get(): Record<string, number> | undefined }
+}
+
+const require = createRequire(import.meta.url)
+const Database = require('better-sqlite3') as new (
+  path: string,
+  options?: { readonly?: boolean }
+) => TestDatabase
+const scratchPaths = new Set<string>()
+
+afterEach(() => {
+  for (const path of scratchPaths) {
+    if (existsSync(`${path}-wal`)) unlinkSync(`${path}-wal`)
+    if (existsSync(`${path}-shm`)) unlinkSync(`${path}-shm`)
+    if (existsSync(path)) unlinkSync(path)
+  }
+  scratchPaths.clear()
+})
 
 describe('Electron and Windows SQLite compatibility', () => {
   it('loads better-sqlite3, applies migrations, and proves FTS5 in Node', () => {
@@ -13,6 +37,73 @@ describe('Electron and Windows SQLite compatibility', () => {
     expect(client.migrationVersions()).toEqual([1])
 
     client.close()
+  })
+
+  it('replays the initial migration without changing its version or persisted data', () => {
+    const path = join(process.cwd(), '.migration-replay-test.sqlite')
+    scratchPaths.add(path)
+    if (existsSync(path)) unlinkSync(path)
+
+    const first = new DatabaseClient(path)
+    first.open()
+    const project = new ProjectRepository(first).create('Persisted')
+    first.close()
+
+    const second = new DatabaseClient(path)
+    second.open()
+    expect(second.migrationVersions()).toEqual([1])
+    expect(new ProjectRepository(second).get(project.id)?.name).toBe('Persisted')
+    second.close()
+  })
+
+  it('rejects a database with a migration version newer than the supported schema', () => {
+    const path = join(process.cwd(), '.migration-version-mismatch-test.sqlite')
+    scratchPaths.add(path)
+    if (existsSync(path)) unlinkSync(path)
+
+    const fixture = new Database(path)
+    fixture.exec(`
+      CREATE TABLE schema_migrations (
+        version INTEGER PRIMARY KEY,
+        name TEXT NOT NULL,
+        applied_at TEXT NOT NULL
+      );
+      INSERT INTO schema_migrations(version, name, applied_at)
+      VALUES (2, '002_future.sql', '2026-12-04T00:00:00.000Z');
+    `)
+    fixture.close()
+
+    const client = new DatabaseClient(path)
+    try {
+      expect(() => client.open()).toThrow('Local database unavailable')
+      expect(() => client.migrationVersions()).toThrow('Local database unavailable')
+    } finally {
+      client.close()
+    }
+  })
+
+  it('rolls back partial schema changes when an initial migration fails', () => {
+    const path = join(process.cwd(), '.migration-rollback-test.sqlite')
+    scratchPaths.add(path)
+    if (existsSync(path)) unlinkSync(path)
+
+    const fixture = new Database(path)
+    fixture.exec('CREATE TABLE projects (id TEXT PRIMARY KEY)')
+    fixture.close()
+
+    const client = new DatabaseClient(path)
+    expect(() => client.open()).toThrow('Local database unavailable')
+
+    const inspection = new Database(path, { readonly: true })
+    expect(
+      inspection.prepare('SELECT COUNT(*) AS count FROM schema_migrations').get()
+    ).toEqual({ count: 0 })
+    expect(
+      inspection
+        .prepare("SELECT COUNT(*) AS count FROM sqlite_master WHERE name = 'projects_fts'")
+        .get()
+    ).toEqual({ count: 0 })
+    inspection.close()
   })
 
   it('loads better-sqlite3 in the actual Electron runtime on Windows', () => {
@@ -74,5 +165,6 @@ describe('Electron and Windows SQLite compatibility', () => {
       stdio: 'pipe',
       timeout: 120_000
     })
+    expect(existsSync(join(process.cwd(), 'out', 'main', 'DatabaseWorker.mjs'))).toBe(true)
   })
 })
