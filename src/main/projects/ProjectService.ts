@@ -1,78 +1,70 @@
-import { DatabaseUnavailableError } from '../database/DatabaseClient'
-import {
-  Project,
-  ProjectOperationDeniedError,
-  ProjectRepository
-} from './ProjectRepository'
+import { DatabaseUnavailableError, ProjectOperationDeniedError } from '../database/errors.mjs'
+import type { DatabaseWorkerClient } from '../database/DatabaseWorkerClient'
+import type { Project } from './ProjectRepository'
 
 export type ProjectResult =
   | { ok: true; value: Project }
-  | {
-      ok: false
-      error: { code: 'DATABASE_UNAVAILABLE' | 'PROJECT_DENIED' }
-    }
+  | ProjectFailure
 
 export type ProjectListResult =
   | { ok: true; value: Project[] }
-  | {
-      ok: false
-      error: { code: 'DATABASE_UNAVAILABLE' | 'PROJECT_DENIED' }
-    }
+  | ProjectFailure
+
+type ProjectFailure = {
+  ok: false
+  error: { code: 'DATABASE_UNAVAILABLE' | 'PROJECT_DENIED' }
+}
 
 export class ProjectService {
-  constructor(private readonly repository: ProjectRepository) {}
+  constructor(private readonly database: DatabaseWorkerClient) {}
 
   create(name: string): Promise<ProjectResult> {
-    return this.defer(() => this.repository.create(name))
+    return this.defer(() => this.database.create(name))
   }
 
   get(id: string): Promise<ProjectResult> {
-    return this.defer(() => {
-      const project = this.repository.get(id)
+    return this.defer(async () => {
+      const project = await this.database.get(id)
       if (!project) throw new ProjectOperationDeniedError()
       return project
     })
   }
 
   open(id: string): Promise<ProjectResult> {
-    return this.defer(() => this.repository.open(id))
+    return this.defer(() => this.database.open(id))
   }
 
   rename(id: string, name: string): Promise<ProjectResult> {
-    return this.defer(() => this.repository.rename(id, name))
+    return this.defer(() => this.database.rename(id, name))
   }
 
   archive(id: string): Promise<ProjectResult> {
-    return this.defer(() => this.repository.archive(id))
+    return this.defer(() => this.database.archive(id))
   }
 
   list(): Promise<ProjectListResult> {
-    return new Promise((resolve) => {
-      setImmediate(() => {
-        try {
-          resolve({ ok: true, value: this.repository.list() })
-        } catch (error) {
-          resolve(this.failure(error))
-        }
-      })
-    })
+    return this.deferList(() => this.database.list())
   }
 
-  private defer(operation: () => Project): Promise<ProjectResult> {
-    return new Promise((resolve) => {
-      setImmediate(() => {
-        try {
-          resolve({ ok: true, value: operation() })
-        } catch (error) {
-          resolve(this.failure(error))
-        }
-      })
-    })
+  private async defer(operation: () => Promise<Project>): Promise<ProjectResult> {
+    try {
+      return { ok: true, value: await operation() }
+    } catch (error) {
+      return this.failure(error)
+    }
   }
 
-  private failure(
-    error: unknown
-  ): ProjectResult {
+  private async deferList(
+    operation: () => Promise<Project[]>
+  ): Promise<ProjectListResult> {
+    try {
+      return { ok: true, value: await operation() }
+    } catch (error) {
+      return this.failure(error)
+    }
+  }
+
+  private failure(error: unknown): ProjectFailure {
     if (error instanceof DatabaseUnavailableError) {
       return { ok: false, error: { code: 'DATABASE_UNAVAILABLE' } }
     }

@@ -1,0 +1,41 @@
+import { threadId } from 'node:worker_threads'
+import { afterEach, describe, expect, it } from 'vitest'
+import { DatabaseWorkerClient } from '../src/main/database/DatabaseWorkerClient'
+import { ProjectService } from '../src/main/projects/ProjectService'
+
+const clients: DatabaseWorkerClient[] = []
+
+afterEach(async () => {
+  await Promise.all(clients.splice(0).map((client) => client.close()))
+})
+
+describe('database worker client', () => {
+  it('runs project operations on a dedicated worker thread', async () => {
+    const client = new DatabaseWorkerClient(':memory:')
+    clients.push(client)
+    const service = new ProjectService(client)
+
+    const result = await service.create('Worker-backed')
+
+    expect(client.threadId).not.toBe(threadId)
+    expect(result).toMatchObject({
+      ok: true,
+      value: { name: 'Worker-backed', status: 'active' }
+    })
+  })
+
+  it('preserves stale-project denial across the worker boundary', async () => {
+    const client = new DatabaseWorkerClient(':memory:')
+    clients.push(client)
+    const service = new ProjectService(client)
+    const created = await service.create('Archived')
+    if (!created.ok) throw new Error('Expected project creation to succeed')
+
+    await service.archive(created.value.id)
+
+    await expect(service.open(created.value.id)).resolves.toEqual({
+      ok: false,
+      error: { code: 'PROJECT_DENIED' }
+    })
+  })
+})

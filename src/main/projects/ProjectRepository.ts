@@ -1,5 +1,8 @@
 import { randomUUID } from 'node:crypto'
-import { DatabaseClient, DatabaseUnavailableError } from '../database/DatabaseClient'
+import { DatabaseUnavailableError, ProjectOperationDeniedError } from '../database/errors.mjs'
+import type { DatabaseEngine } from '../database/DatabaseEngine.mjs'
+
+export { ProjectOperationDeniedError } from '../database/errors.mjs'
 
 export type ProjectStatus = 'active' | 'archived'
 
@@ -11,13 +14,6 @@ export type Project = {
   updatedAt: string
 }
 
-export class ProjectOperationDeniedError extends Error {
-  constructor() {
-    super('Project operation denied')
-    this.name = 'ProjectOperationDeniedError'
-  }
-}
-
 type ProjectRow = {
   id: string
   name: string
@@ -27,7 +23,11 @@ type ProjectRow = {
 }
 
 export class ProjectRepository {
-  constructor(private readonly database: DatabaseClient) {}
+  private readonly database: DatabaseEngine
+
+  constructor(database: DatabaseEngine) {
+    this.database = database
+  }
 
   create(name: string): Project {
     const cleanName = this.validateName(name)
