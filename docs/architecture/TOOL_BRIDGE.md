@@ -38,6 +38,8 @@ The app must not silently parse website content into executable requests, submit
 
 The local decision includes requester/source, active project, server/tool identity, requested operation and arguments, resource scope, policy version, and any explicit user approval. Default is deny. Approval is separate from permission and must describe the exact action and scope; a changed payload requires a new decision. A model or remote server cannot grant, broaden, or renew authority. The server is never trusted to identify its own scope or represent an approval.
 
+For Streamable HTTP or any future remote transport, data leaving the workstation is a distinct disclosure decision. The approval must name the destination, data category and exact project data to disclose; it must not be inferred from a read-only tool descriptor or an endpoint allowlist. Local-only STDIO remains a separate implementation gate and must not be used as implicit approval for remote transfer.
+
 For the first read-only slice, no write, command, credential-exfiltration, or external-effect capability is exposed. Future sensitive actions require separate design, narrow capability declarations, explicit local policy and user approval, cancellation behavior, tests, and review, as required by `REQ-MCP-003`. Approval by itself cannot override an architecture or product gate.
 
 ## Validation and sanitization

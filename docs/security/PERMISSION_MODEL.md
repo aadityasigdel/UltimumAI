@@ -20,6 +20,10 @@ Model output, a remote page, MCP server, plugin, skill, UI-supplied project iden
 | Sensitive operations | Access credentials, export/share data, change permissions, alter security settings, or perform external side effects | Deny unless specifically designed, least-privilege policy permits it, and exact action is reviewed/approved; provider website automation additionally requires provider permission evidence and technical capability |
 | Unrestricted access | Arbitrary filesystem, shell, network, cross-project data, generic Electron/main-process APIs or ambient credentials | Denied; no user approval, plugin manifest or MCP declaration can grant unrestricted authority |
 
+## Remote disclosure
+
+Sending project data or tool arguments to a remote MCP endpoint is an outbound disclosure, separate from a read-only tool capability and from provider automation permission. The approved disclosure must name the endpoint or destination, data category and exact project scope, and it must require an explicit user decision. A local policy allowlist, tool schema, read-only label or prior local-tool approval does not authorize disclosure. The initial implementation should keep remote MCP disabled unless this disclosure gate is implemented and verified.
+
 ## Approval, audit, and lifecycle
 
 Approval is operation-specific and scope-limited, not a blanket grant. Record a minimal decision/outcome with actor, scope, capability, policy version and correlation identity; do not log secrets or unnecessary payloads. Revoke or expire grants according to future policy and recheck when project, capability, target, or security context changes. Expiry intervals and exact storage mechanisms are open implementation decisions.
