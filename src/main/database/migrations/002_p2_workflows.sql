@@ -194,3 +194,35 @@ CREATE TABLE audit_events (
 
 CREATE INDEX idx_audit_events_project_created
   ON audit_events(project_id, created_at);
+
+CREATE TABLE skill_metadata (
+  skill_id TEXT PRIMARY KEY,
+  project_id TEXT NOT NULL,
+  attribution TEXT,
+  scope TEXT NOT NULL DEFAULT 'project'
+    CHECK (scope = 'project'),
+  FOREIGN KEY (skill_id, project_id)
+    REFERENCES skills(id, project_id) ON DELETE CASCADE
+);
+
+CREATE TABLE skill_selections (
+  project_id TEXT NOT NULL,
+  skill_id TEXT NOT NULL,
+  skill_version_id TEXT NOT NULL,
+  selected_at TEXT NOT NULL,
+  PRIMARY KEY (project_id, skill_id),
+  FOREIGN KEY (skill_id, project_id)
+    REFERENCES skills(id, project_id) ON DELETE CASCADE
+);
+
+CREATE TRIGGER skill_versions_immutable
+BEFORE UPDATE ON skill_versions
+BEGIN
+  SELECT RAISE(ABORT, 'skill versions are immutable');
+END;
+
+CREATE TRIGGER skill_versions_no_delete
+BEFORE DELETE ON skill_versions
+BEGIN
+  SELECT RAISE(ABORT, 'skill versions are immutable');
+END;

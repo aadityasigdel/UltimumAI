@@ -4,6 +4,7 @@ import { DatabaseUnavailableError, ProjectOperationDeniedError } from './errors.
 import { ProjectRepository } from '../projects/ProjectRepository.ts'
 import { ConversationRepository } from '../workflows/ConversationRepository.ts'
 import { MemoryRepository } from '../workflows/MemoryRepository.ts'
+import { SkillRepository } from '../workflows/SkillRepository.ts'
 
 if (!parentPort) throw new Error('Database worker requires a parent port')
 
@@ -11,6 +12,7 @@ let database = null
 let repository = null
 let conversations = null
 let memories = null
+let skills = null
 
 try {
   database = new DatabaseEngine(
@@ -22,6 +24,7 @@ try {
   repository = new ProjectRepository(database)
   conversations = new ConversationRepository(database)
   memories = new MemoryRepository(database)
+  skills = new SkillRepository(database)
 } catch {
   database?.close()
   database = null
@@ -36,7 +39,7 @@ parentPort.on('message', ({ id, action, payload }) => {
   }
 
   try {
-    if (!database || !repository || !conversations || !memories) {
+    if (!database || !repository || !conversations || !memories || !skills) {
       throw new DatabaseUnavailableError()
     }
 
@@ -96,6 +99,33 @@ parentPort.on('message', ({ id, action, payload }) => {
         break
       case 'memoryVersions':
         value = memories.versions(payload.projectId, payload.memoryId)
+        break
+      case 'createSkill':
+        value = skills.create(payload.projectId, payload.input)
+        break
+      case 'getSkill':
+        value = skills.get(payload.projectId, payload.skillId)
+        break
+      case 'listSkills':
+        value = skills.list(payload.projectId)
+        break
+      case 'updateSkill':
+        value = skills.update(payload.projectId, payload.skillId, payload.input)
+        break
+      case 'deleteSkill':
+        value = skills.delete(payload.projectId, payload.skillId)
+        break
+      case 'skillVersions':
+        value = skills.versions(payload.projectId, payload.skillId)
+        break
+      case 'selectSkill':
+        value = skills.select(payload.projectId, payload.skillId)
+        break
+      case 'deselectSkill':
+        value = skills.deselect(payload.projectId, payload.skillId)
+        break
+      case 'selectedSkills':
+        value = skills.selected(payload.projectId)
         break
       default:
         throw new ProjectOperationDeniedError()
