@@ -1,0 +1,109 @@
+import { session, WebContentsView, type BaseWindow, type WebContents } from 'electron'
+import {
+  getProviderPartitionRecord,
+  isAllowedProviderUrl,
+  type ProviderId
+} from './ProviderPartition'
+
+export class ProviderViewManager {
+  private readonly views = new Map<ProviderId, WebContentsView>()
+  private readonly configuredPartitions = new Set<ProviderId>()
+  private disposed = false
+
+  constructor(private readonly window: BaseWindow) {
+    this.window.on('closed', () => this.dispose(false))
+    this.window.on('resize', () => this.layoutProviderViews())
+  }
+
+  createProviderView(provider: ProviderId, initialUrl: string): WebContentsView {
+    if (this.disposed) throw new Error('Provider view manager is disposed')
+    if (this.views.has(provider)) throw new Error(`Provider view already exists: ${provider}`)
+
+    const record = getProviderPartitionRecord(provider)
+    if (!isAllowedProviderUrl(provider, initialUrl)) {
+      throw new TypeError(`URL is not allowed for provider: ${provider}`)
+    }
+
+    this.configurePartition(provider, record.partition)
+
+    const view = new WebContentsView({
+      webPreferences: {
+        partition: record.partition,
+        nodeIntegration: false,
+        contextIsolation: true,
+        sandbox: true,
+        webviewTag: false,
+        webSecurity: true,
+        allowRunningInsecureContent: false,
+        devTools: false
+      }
+    })
+
+    this.restrictWebContents(view.webContents, provider)
+    this.views.set(provider, view)
+    this.window.contentView.addChildView(view)
+    this.setViewBounds(view)
+    void view.webContents.loadURL(initialUrl)
+    return view
+  }
+
+  closeProviderView(provider: ProviderId): void {
+    getProviderPartitionRecord(provider)
+    const view = this.views.get(provider)
+    if (!view) return
+
+    this.views.delete(provider)
+    this.window.contentView.removeChildView(view)
+    this.closeWebContents(view.webContents)
+  }
+
+  dispose(detachViews = true): void {
+    if (this.disposed) return
+    this.disposed = true
+
+    for (const [provider, view] of this.views) {
+      this.views.delete(provider)
+      if (detachViews) this.window.contentView.removeChildView(view)
+      this.closeWebContents(view.webContents)
+    }
+  }
+
+  private configurePartition(provider: ProviderId, partition: string): void {
+    if (this.configuredPartitions.has(provider)) return
+
+    const providerSession = session.fromPartition(partition)
+    providerSession.setPermissionRequestHandler((_contents, _permission, callback) => {
+      callback(false)
+    })
+    providerSession.setPermissionCheckHandler(() => false)
+    providerSession.on('will-download', (event) => event.preventDefault())
+    this.configuredPartitions.add(provider)
+  }
+
+  private restrictWebContents(contents: WebContents, provider: ProviderId): void {
+    contents.setWindowOpenHandler(() => ({ action: 'deny' }))
+
+    const cancelUnlessAllowed = (event: Electron.Event, url: string): void => {
+      if (!isAllowedProviderUrl(provider, url)) event.preventDefault()
+    }
+
+    contents.on('will-navigate', cancelUnlessAllowed)
+    contents.on('will-redirect', cancelUnlessAllowed)
+    contents.on('will-frame-navigate', (event) => {
+      if (!isAllowedProviderUrl(provider, event.url)) event.preventDefault()
+    })
+  }
+
+  private closeWebContents(contents: WebContents): void {
+    if (!contents.isDestroyed()) contents.close()
+  }
+
+  private layoutProviderViews(): void {
+    for (const view of this.views.values()) this.setViewBounds(view)
+  }
+
+  private setViewBounds(view: WebContentsView): void {
+    const { width, height } = this.window.getContentBounds()
+    view.setBounds({ x: 0, y: 0, width, height })
+  }
+}

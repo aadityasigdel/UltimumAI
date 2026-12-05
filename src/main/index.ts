@@ -1,6 +1,7 @@
 import { app, BrowserWindow, ipcMain } from 'electron'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { ProviderViewManager } from './providers/ProviderViewManager'
 
 type AppHealth = { status: 'ok' }
 
@@ -17,6 +18,7 @@ function createMainWindow(): void {
       sandbox: true
     }
   })
+  new ProviderViewManager(window)
 
   const rendererUrl = process.env.ELECTRON_RENDERER_URL
   if (rendererUrl) {
