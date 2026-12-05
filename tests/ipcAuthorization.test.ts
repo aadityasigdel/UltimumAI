@@ -45,17 +45,22 @@ function createHarness() {
       value: { ...project(id, 'Archived'), status: 'archived' as const }
     }))
   }
+  const providers = {
+    openProviderView: vi.fn(),
+    closeProviderView: vi.fn()
+  }
   const authorization = new IpcAuthorization(
     projects,
     trustedContents,
-    (url) => url === trustedUrl
+    (url) => url === trustedUrl,
+    providers
   )
   const event = (
     sender = trustedContents,
     senderFrame = sender.mainFrame
   ) => ({ sender, senderFrame })
 
-  return { authorization, projects, trustedContents, trustedWindow, mainFrame, event }
+  return { authorization, projects, providers, trustedContents, trustedWindow, mainFrame, event }
 }
 
 describe('project IPC authorization', () => {
@@ -123,6 +128,39 @@ describe('project IPC authorization', () => {
     ).resolves.toEqual(denied)
     await expect(authorization.handle('app:health', event(), {})).resolves.toEqual(denied)
     expect(projects.create).not.toHaveBeenCalled()
+  })
+
+  it('opens only allowlisted provider IDs without accepting renderer-supplied URLs', async () => {
+    const { authorization, event, providers } = createHarness()
+
+    await expect(
+      authorization.handle('provider:open', event(), { provider: 'chatgpt' })
+    ).resolves.toEqual({ ok: true })
+    expect(providers.openProviderView).toHaveBeenCalledWith('chatgpt')
+
+    await expect(
+      authorization.handle('provider:open', event(), {
+        provider: 'chatgpt',
+        url: 'https://example.com'
+      })
+    ).resolves.toEqual({ ok: false, error: { code: 'PROVIDER_DENIED' } })
+    await expect(
+      authorization.handle('provider:open', event(), { provider: 'unknown' })
+    ).resolves.toEqual({ ok: false, error: { code: 'PROVIDER_DENIED' } })
+    expect(providers.openProviderView).toHaveBeenCalledOnce()
+  })
+
+  it('closes only an allowlisted provider view', async () => {
+    const { authorization, event, providers } = createHarness()
+
+    await expect(
+      authorization.handle('provider:close', event(), { provider: 'claude' })
+    ).resolves.toEqual({ ok: true })
+    expect(providers.closeProviderView).toHaveBeenCalledWith('claude')
+    await expect(
+      authorization.handle('provider:close', event(), { provider: 'unknown' })
+    ).resolves.toEqual({ ok: false, error: { code: 'PROVIDER_DENIED' } })
+    expect(providers.closeProviderView).toHaveBeenCalledOnce()
   })
 
   it('requires an active project and denies stale or mismatched IDs', async () => {

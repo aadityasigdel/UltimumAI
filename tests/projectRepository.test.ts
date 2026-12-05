@@ -2,6 +2,7 @@ import { existsSync, unlinkSync } from 'node:fs'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import { DatabaseClient } from '../src/main/database/DatabaseClient'
+import { DatabaseUnavailableError } from '../src/main/database/errors.mjs'
 import {
   ProjectOperationDeniedError,
   ProjectRepository
@@ -25,6 +26,25 @@ afterEach(() => {
 })
 
 describe('project repository', () => {
+  it('wraps SQL execution failures as database-unavailable errors', () => {
+    const client = createMemoryClient()
+    const repository = new ProjectRepository(client)
+    const project = repository.create('Alpha')
+    client.prepare(`
+      CREATE TRIGGER reject_project_update
+      BEFORE UPDATE ON projects
+      BEGIN
+        SELECT RAISE(FAIL, 'simulated SQL failure');
+      END
+    `).run()
+
+    expect(() =>
+      client.prepare("UPDATE projects SET name = 'Beta' WHERE id = ?").run(project.id)
+    ).toThrow(DatabaseUnavailableError)
+
+    client.close()
+  })
+
   it('creates, renames, opens, lists, and archives projects', () => {
     const client = createMemoryClient()
     const repository = new ProjectRepository(client)
@@ -72,6 +92,23 @@ describe('project repository', () => {
       })
     ).toThrow('rollback')
     expect(repository.list()).toEqual([])
+
+    client.close()
+  })
+
+  it('reports a database failure when SQL fails after project validation', () => {
+    const client = createMemoryClient()
+    const repository = new ProjectRepository(client)
+    const project = repository.create('Alpha')
+    client.prepare(`
+      CREATE TRIGGER reject_project_rename
+      BEFORE UPDATE OF name ON projects
+      BEGIN
+        SELECT RAISE(FAIL, 'simulated SQL failure');
+      END
+    `).run()
+
+    expect(() => repository.rename(project.id, 'Beta')).toThrow(DatabaseUnavailableError)
 
     client.close()
   })

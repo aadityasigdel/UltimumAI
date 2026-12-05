@@ -2,7 +2,7 @@
 
 UltimumAI (UAW) is a proposed local-first desktop workspace for organizing AI-provider conversations, reusable context, project memory, skills, and locally authorized tools around the provider websites people already use.
 
-> **Project status:** the P1 foundation is implemented and its smoke suite is verified on Windows x64. The verified slice covers the Electron shell, project create/open/archive, provider partition configuration, and project-operation denial during database failure. It is not a packaged or released application, and this does not imply support for capabilities outside that slice.
+> **Project status:** the P1 foundation is implemented and its smoke suite is verified on Windows x64. The verified slice covers the Electron shell, project create/open/archive, manual open/close controls for isolated provider views, and database failure reporting. Provider views use fixed allowlisted entry URLs and sit beside the local workspace. The UI does not submit prompts, extract conversations, insert results, or automate providers. This is not a packaged or released application, and it does not imply support for capabilities outside that slice.
 
 ## Product direction
 
@@ -19,7 +19,7 @@ The planned capability catalog covers:
 - User-initiated conversation import, reusable data-only skills, and local MCP setup and approval.
 - Permission review, developer-workspace integrations, accessibility, and privacy controls.
 
-This catalog remains a planning baseline except for the narrow P1 behaviors listed above. Provider navigation controls, conversation import, memory, MCP, plugins, and the other listed capabilities are not verified as implemented. See the [Feature Catalog](docs/product/FEATURE_CATALOG.md), [User Flows](docs/product/USER_FLOWS.md), [UX Requirements](docs/product/UX_REQUIREMENTS.md), and [traceable requirements](REQUIREMENTS.md).
+This catalog remains a planning baseline except for the narrow P1 behaviors listed above. P1 provides controls to open and close provider views at fixed entry URLs; live provider access and authentication are not covered by the smoke tests. Conversation import, memory, MCP, plugins, and the other listed capabilities are not verified as implemented. See the [Feature Catalog](docs/product/FEATURE_CATALOG.md), [User Flows](docs/product/USER_FLOWS.md), [UX Requirements](docs/product/UX_REQUIREMENTS.md), and [traceable requirements](REQUIREMENTS.md).
 
 ### Provider websites, not provider APIs
 
@@ -52,11 +52,11 @@ The package scripts require Node.js/npm and the dependencies declared in the man
 | Test | `npm test` and `npm run test:e2e` are verified on Windows x64; the E2E scope is the P1 foundation smoke suite. |
 | Configuration | No user-facing runtime configuration schema or settings file is provided. |
 
-The E2E suite verifies app startup, P1 renderer text, project create/open/archive, provider partition configuration, and project-operation denial during database failure.
+The E2E suite verifies app startup, project create/open/archive, the manual-only provider panel, provider partition configuration, and project-operation denial during database failure. Unit tests cover provider IPC allowlisting, provider view sizing/teardown, and SQL execution failure classification. E2E does not navigate to live provider sites.
 
 ## Local data and privacy baseline
 
-P1 implements a narrow typed project IPC surface with sender/project checks and separate provider partition configuration. Unit and E2E tests cover those boundaries and database-failure denial. The Task 5 provider assertion reads configuration only and does not launch or automate provider websites. These checks cover only the tested P1 slice; they do not establish that all broader privacy and security requirements are implemented. Provider credentials and cookies must never be included in workspace exports. Remote provider pages, MCP servers, skills, plugins, and imported content remain untrusted inputs. See [Security](docs/product/UX_REQUIREMENTS.md#privacy-and-security-cues), [Requirements](REQUIREMENTS.md), and the [foundation design](docs/superpowers/specs/2026-12-03-uaw-phase-0-foundation-design.md).
+P1 implements a narrow typed project IPC surface with sender/project checks and a separate, user-mediated provider open/close surface. Provider views use distinct persistent partitions, fixed entry URLs, and appear beside the local renderer; remote provider pages receive no privileged preload or project access. Unit tests cover provider IPC allowlisting, partition isolation, URL restrictions, and teardown. E2E verifies only that the manual-only controls render; it does not open or automate a live provider website. Database SQL failures are reported separately from project-state denials. These checks cover only the tested P1 slice; they do not establish that all broader privacy and security requirements are implemented. Provider credentials and cookies must never be included in workspace exports. Remote provider pages, MCP servers, skills, plugins, and imported content remain untrusted inputs. See [Security](docs/product/UX_REQUIREMENTS.md#privacy-and-security-cues), [Requirements](REQUIREMENTS.md), and the [foundation design](docs/superpowers/specs/2026-12-03-uaw-phase-0-foundation-design.md).
 
 ## Security reporting
 

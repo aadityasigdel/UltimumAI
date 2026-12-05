@@ -20,7 +20,7 @@ export class ProviderViewManager {
     if (this.views.has(provider)) throw new Error(`Provider view already exists: ${provider}`)
 
     const record = getProviderPartitionRecord(provider)
-    if (!isAllowedProviderUrl(provider, initialUrl)) {
+    if (initialUrl !== record.entryUrl || !isAllowedProviderUrl(provider, initialUrl)) {
       throw new TypeError(`URL is not allowed for provider: ${provider}`)
     }
 
@@ -45,6 +45,13 @@ export class ProviderViewManager {
     this.setViewBounds(view)
     void view.webContents.loadURL(initialUrl)
     return view
+  }
+
+  openProviderView(provider: ProviderId): void {
+    const record = getProviderPartitionRecord(provider)
+    if (this.views.has(provider)) return
+    if (this.views.size > 0) throw new Error('Close the open provider view before switching')
+    this.createProviderView(provider, record.entryUrl)
   }
 
   closeProviderView(provider: ProviderId): void {
@@ -104,6 +111,7 @@ export class ProviderViewManager {
 
   private setViewBounds(view: WebContentsView): void {
     const { width, height } = this.window.getContentBounds()
-    view.setBounds({ x: 0, y: 0, width, height })
+    const leftWidth = Math.floor(width / 2)
+    view.setBounds({ x: leftWidth, y: 0, width: width - leftWidth, height })
   }
 }

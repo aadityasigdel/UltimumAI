@@ -143,7 +143,7 @@ describe('provider session isolation', () => {
     expect(view.options.webPreferences).not.toHaveProperty('preload')
     expect(electronMocks.children).toEqual([view])
     expect(view.webContents.loadURL).toHaveBeenCalledWith('https://chatgpt.com/')
-    expect(view.setBounds).toHaveBeenCalledWith({ x: 0, y: 0, width: 1200, height: 800 })
+    expect(view.setBounds).toHaveBeenCalledWith({ x: 600, y: 0, width: 600, height: 800 })
   })
 
   it('resizes provider views with the main window', () => {
@@ -158,7 +158,7 @@ describe('provider session isolation', () => {
 
     onResize()
 
-    expect(view.setBounds).toHaveBeenCalledWith({ x: 0, y: 0, width: 800, height: 600 })
+    expect(view.setBounds).toHaveBeenCalledWith({ x: 400, y: 0, width: 400, height: 600 })
   })
 
   it('blocks untrusted navigation, popups, external protocols, and permissions', () => {
@@ -204,11 +204,18 @@ describe('provider session isolation', () => {
     expect(electronMocks.views).toHaveLength(0)
   })
 
+  it('rejects provider URLs other than the exact supported entry URL', () => {
+    const manager = new ProviderViewManager(electronMocks.window as never)
+
+    expect(() => manager.createProviderView('chatgpt', 'https://chatgpt.com/custom-path')).toThrow()
+    expect(electronMocks.views).toHaveLength(0)
+  })
+
   it('closes provider webContents when the window closes', () => {
     const manager = new ProviderViewManager(electronMocks.window as never)
     const view = manager.createProviderView(
       'claude',
-      'https://claude.ai/'
+      'https://claude.ai/new'
     ) as unknown as ProviderTestView
     const onClosed = electronMocks.windowEvents.get('closed')!
 
@@ -223,7 +230,7 @@ describe('provider session isolation', () => {
     const manager = new ProviderViewManager(electronMocks.window as never)
     const view = manager.createProviderView(
       'claude',
-      'https://claude.ai/'
+      'https://claude.ai/new'
     ) as unknown as ProviderTestView
 
     manager.closeProviderView('claude')

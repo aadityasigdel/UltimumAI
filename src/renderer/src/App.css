@@ -1,0 +1,15 @@
+#root {
+  min-height: 100vh;
+}
+
+body {
+  margin: 0;
+}
+
+.workspace-shell {
+  box-sizing: border-box;
+  width: 50vw;
+  min-height: 100vh;
+  padding: 24px;
+  overflow-y: auto;
+}
