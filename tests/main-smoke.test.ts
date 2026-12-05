@@ -97,7 +97,7 @@ describe('Electron foundation smoke', () => {
     expect(manifest.scripts).toMatchObject({
       dev: 'electron-vite dev',
       build: 'electron-vite build',
-      test: 'vitest run',
+      test: 'vitest run --exclude tests/e2e/**',
       'test:e2e': 'playwright test'
     })
   })
@@ -107,7 +107,7 @@ describe('Electron foundation smoke', () => {
     await vi.waitFor(() => expect(electronMocks.windows).toHaveLength(1))
 
     const preferences = electronMocks.windows[0].options.webPreferences
-    expect(preferences.preload).toMatch(/preload[\\/]index\.mjs$/)
+    expect(preferences.preload).toMatch(/preload[\\/]index\.cjs$/)
     expect(preferences).toMatchObject({
       contextIsolation: true,
       nodeIntegration: false,
