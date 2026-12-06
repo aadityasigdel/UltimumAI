@@ -55,6 +55,27 @@ describe('projects panel states', () => {
     expect(switched.message).toBeNull()
   })
 
+  it('clears project UI state when refresh removes the active project', () => {
+    const editingState = {
+      ...initialProjectsState,
+      phase: 'ready' as const,
+      projects: [alpha],
+      activeProjectId: alpha.id,
+      createDraft: 'Unsaved project',
+      editingProjectId: alpha.id,
+      renameDraft: 'Unsaved name',
+      message: 'Previous project error'
+    }
+
+    const refreshed = projectsReducer(editingState, { type: 'loaded', projects: [] })
+
+    expect(refreshed.activeProjectId).toBeNull()
+    expect(refreshed.createDraft).toBe('')
+    expect(refreshed.editingProjectId).toBeNull()
+    expect(refreshed.renameDraft).toBe('')
+    expect(refreshed.message).toBeNull()
+  })
+
   it('renders project controls with a clear provider isolation boundary', () => {
     const ready = projectsReducer(initialProjectsState, { type: 'loaded', projects: [alpha] })
     const markupValue = markup(ready)

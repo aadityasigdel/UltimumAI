@@ -24,16 +24,13 @@ function isTrustedRendererUrl(value: string, expectedValue: string): boolean {
   try {
     const actual = new URL(value)
     const expected = new URL(expectedValue)
+    if (actual.href !== expected.href) return false
+
     if (expected.protocol === 'file:') {
-      return (
-        actual.protocol === 'file:' &&
-        decodeURIComponent(actual.pathname).toLowerCase() ===
-          decodeURIComponent(expected.pathname).toLowerCase()
-      )
+      return true
     }
 
     return (
-      actual.origin === expected.origin &&
       actual.protocol === 'http:' &&
       ['localhost', '127.0.0.1', '[::1]'].includes(actual.hostname)
     )

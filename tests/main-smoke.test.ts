@@ -130,6 +130,34 @@ describe('Electron foundation smoke', () => {
     })).toEqual({ status: 'ok' })
   })
 
+  it('denies same-origin alternate development renderer URLs', async () => {
+    const previousRendererUrl = process.env.ELECTRON_RENDERER_URL
+    process.env.ELECTRON_RENDERER_URL = 'http://localhost:5173/'
+    vi.resetModules()
+
+    try {
+      await import('../src/main/index')
+      await vi.waitFor(() => expect(electronMocks.windows).toHaveLength(1))
+
+      const window = electronMocks.windows[0]
+      const healthCheck = electronMocks.handlers.get('app:health')
+      const expectedUrl = process.env.ELECTRON_RENDERER_URL
+      const denied = { ok: false, error: { code: 'PROJECT_DENIED' } }
+      const event = {
+        sender: window.webContents,
+        senderFrame: window.webContents.mainFrame
+      }
+
+      for (const alternate of ['/alternate', '/?query=unexpected', '/#fragment']) {
+        window.webContents.mainFrame.url = new URL(alternate, expectedUrl).href
+        await expect(healthCheck?.(event)).resolves.toEqual(denied)
+      }
+    } finally {
+      if (previousRendererUrl === undefined) delete process.env.ELECTRON_RENDERER_URL
+      else process.env.ELECTRON_RENDERER_URL = previousRendererUrl
+    }
+  })
+
   it('exposes only the typed health and project APIs through the preload bridge', async () => {
     await import('../src/preload/index')
 
