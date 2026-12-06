@@ -18,8 +18,18 @@ export type ProjectListResult =
 
 export type AppHealth = { status: 'ok' }
 
+export type ProviderId = 'chatgpt' | 'gemini' | 'claude' | 'deepseek' | 'grok' | 'qwen' | 'kimi'
+
+export type ProviderOperationResult =
+  | { ok: true }
+  | { ok: false; error: { code: 'PROVIDER_DENIED' } }
+
 export interface UawApi {
   health(): Promise<AppHealth>
+  providers: {
+    open(provider: ProviderId): Promise<ProviderOperationResult>
+    close(provider: ProviderId): Promise<ProviderOperationResult>
+  }
   projects: {
     list(): Promise<ProjectListResult>
     create(name: string): Promise<ProjectResult>

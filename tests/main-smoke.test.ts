@@ -102,7 +102,7 @@ describe('Electron foundation smoke', () => {
     })
   })
 
-  it('opens a sandboxed app window and exposes only the typed health check', async () => {
+  it('opens a sandboxed app window and registers only narrow typed operations', async () => {
     await import('../src/main/index')
     await vi.waitFor(() => expect(electronMocks.windows).toHaveLength(1))
 
@@ -119,7 +119,9 @@ describe('Electron foundation smoke', () => {
       'project:create',
       'project:open',
       'project:rename',
-      'project:archive'
+      'project:archive',
+      'provider:open',
+      'provider:close'
     ])
 
     const window = electronMocks.windows[0]
@@ -158,7 +160,7 @@ describe('Electron foundation smoke', () => {
     }
   })
 
-  it('exposes only the typed health and project APIs through the preload bridge', async () => {
+  it('exposes only typed health, project, and provider APIs through the preload bridge', async () => {
     await import('../src/preload/index')
 
     expect(electronMocks.contextBridge.exposeInMainWorld).toHaveBeenCalledTimes(1)
@@ -166,15 +168,25 @@ describe('Electron foundation smoke', () => {
 
     const uawApi = electronMocks.exposedGlobals.uaw as {
       health: () => Promise<unknown>
+      providers: Record<string, (...args: unknown[]) => Promise<unknown>>
       projects: Record<string, (...args: unknown[]) => Promise<unknown>>
     }
-    expect(Object.keys(uawApi)).toEqual(['health', 'projects'])
+    expect(Object.keys(uawApi)).toEqual(['health', 'providers', 'projects'])
+    expect(Object.keys(uawApi.providers)).toEqual(['open', 'close'])
     expect(Object.keys(uawApi.projects)).toEqual(['list', 'create', 'open', 'rename', 'archive'])
     await expect(uawApi.health()).resolves.toEqual({ status: 'ok' })
     expect(electronMocks.ipcRenderer.invoke).toHaveBeenCalledWith('app:health')
     await uawApi.projects.open('11111111-1111-4111-8111-111111111111')
     expect(electronMocks.ipcRenderer.invoke).toHaveBeenLastCalledWith('project:open', {
       projectId: '11111111-1111-4111-8111-111111111111'
+    })
+    await uawApi.providers.open('chatgpt')
+    expect(electronMocks.ipcRenderer.invoke).toHaveBeenLastCalledWith('provider:open', {
+      provider: 'chatgpt'
+    })
+    await uawApi.providers.close('chatgpt')
+    expect(electronMocks.ipcRenderer.invoke).toHaveBeenLastCalledWith('provider:close', {
+      provider: 'chatgpt'
     })
   })
 })

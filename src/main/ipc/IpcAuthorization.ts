@@ -5,8 +5,11 @@ import type {
   ProjectFailureCode,
   ProjectListResult,
   ProjectMetadata,
-  ProjectResult
+  ProjectResult,
+  ProviderId,
+  ProviderOperationResult
 } from '../../preload/contracts'
+import { isSupportedProviderId } from '../providers/ProviderPartition'
 
 type Frame = { readonly url: string }
 
@@ -24,6 +27,11 @@ type ProjectServices = Pick<
   ProjectService,
   'list' | 'create' | 'open' | 'rename' | 'archive'
 >
+
+type ProviderControls = {
+  openProviderView(provider: ProviderId): void
+  closeProviderView(provider: ProviderId): void
+}
 
 const PROJECT_ID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
@@ -89,14 +97,17 @@ export class IpcAuthorization {
   constructor(
     private readonly projects: ProjectServices,
     private readonly trustedContents: RendererContents,
-    private readonly isTrustedFrameUrl: (url: string) => boolean
+    private readonly isTrustedFrameUrl: (url: string) => boolean,
+    private readonly providers: ProviderControls
   ) {}
 
   handle(
     channel: string,
     event: InvokeEvent,
     ...args: unknown[]
-  ): Promise<AppHealth | ProjectResult | ProjectListResult | ReturnType<typeof failure>> {
+  ): Promise<
+    AppHealth | ProjectResult | ProjectListResult | ProviderOperationResult | ReturnType<typeof failure>
+  > {
     const result = this.commandQueue.then(
       () => this.handleRequest(channel, event, args),
       () => this.handleRequest(channel, event, args)
@@ -112,7 +123,9 @@ export class IpcAuthorization {
     channel: string,
     event: InvokeEvent,
     args: unknown[]
-  ): Promise<AppHealth | ProjectResult | ProjectListResult | ReturnType<typeof failure>> {
+  ): Promise<
+    AppHealth | ProjectResult | ProjectListResult | ProviderOperationResult | ReturnType<typeof failure>
+  > {
     if (!this.isTrustedSender(event)) return DENIED
 
     const payload = args.length === 0 ? undefined : args.length === 1 ? args[0] : INVALID_PAYLOAD
@@ -149,11 +162,41 @@ export class IpcAuthorization {
             return DENIED
           }
           return this.archiveProject(payload.projectId)
+        case 'provider:open':
+          return this.openProvider(payload)
+        case 'provider:close':
+          return this.closeProvider(payload)
         default:
           return DENIED
       }
     } catch {
       return DENIED
+    }
+  }
+
+  private openProvider(payload: unknown): ProviderOperationResult {
+    if (!hasExactKeys(payload, ['provider']) || !isSupportedProviderId(payload.provider)) {
+      return { ok: false, error: { code: 'PROVIDER_DENIED' } }
+    }
+
+    try {
+      this.providers.openProviderView(payload.provider)
+      return { ok: true }
+    } catch {
+      return { ok: false, error: { code: 'PROVIDER_DENIED' } }
+    }
+  }
+
+  private closeProvider(payload: unknown): ProviderOperationResult {
+    if (!hasExactKeys(payload, ['provider']) || !isSupportedProviderId(payload.provider)) {
+      return { ok: false, error: { code: 'PROVIDER_DENIED' } }
+    }
+
+    try {
+      this.providers.closeProviderView(payload.provider)
+      return { ok: true }
+    } catch {
+      return { ok: false, error: { code: 'PROVIDER_DENIED' } }
     }
   }
 

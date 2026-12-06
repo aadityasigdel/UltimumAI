@@ -23,8 +23,11 @@ test.describe('P1 foundation', () => {
       const page = await app.firstWindow()
       await expect(page.getByRole('heading', { name: 'UltimumAI P1' })).toBeVisible()
       await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'Provider websites' })).toBeVisible()
       await expect.poll(() => page.evaluate(() => typeof window.uaw)).toBe('object')
       await expect(page.getByText('Provider pages do not receive project access.')).toBeVisible()
+      await expect(page.getByText('Manual browsing only')).toBeVisible()
+      await expect(page.getByRole('button', { name: 'Open ChatGPT' })).toBeVisible()
       await expect
         .poll(() => app.evaluate(({ app: electronApp }) => electronApp.getPath('userData')))
         .toBe(userDataPath)
