@@ -2,7 +2,7 @@
 
 UltimumAI (UAW) is a proposed local-first desktop workspace for organizing AI-provider conversations, reusable context, project memory, skills, and locally authorized tools around the provider websites people already use.
 
-> **Project status:** documentation foundation only. This repository does not yet contain an application, installable package, build pipeline, test suite, or runnable development commands. Capabilities below describe the product baseline and roadmap, not shipped behavior.
+> **Project status:** the P1 foundation is implemented and its smoke suite is verified on Windows x64. The verified slice covers the Electron shell, project create/open/archive, provider partition configuration, and project-operation denial during database failure. It is not a packaged or released application, and this does not imply support for capabilities outside that slice.
 
 ## Product direction
 
@@ -19,7 +19,7 @@ The planned capability catalog covers:
 - User-initiated conversation import, reusable data-only skills, and local MCP setup and approval.
 - Permission review, developer-workspace integrations, accessibility, and privacy controls.
 
-This list is a planning baseline, not a claim that these capabilities exist today. See the [Feature Catalog](docs/product/FEATURE_CATALOG.md), [User Flows](docs/product/USER_FLOWS.md), [UX Requirements](docs/product/UX_REQUIREMENTS.md), and [traceable requirements](REQUIREMENTS.md).
+This catalog remains a planning baseline except for the narrow P1 behaviors listed above. Provider navigation controls, conversation import, memory, MCP, plugins, and the other listed capabilities are not verified as implemented. See the [Feature Catalog](docs/product/FEATURE_CATALOG.md), [User Flows](docs/product/USER_FLOWS.md), [UX Requirements](docs/product/UX_REQUIREMENTS.md), and [traceable requirements](REQUIREMENTS.md).
 
 ### Provider websites, not provider APIs
 
@@ -31,36 +31,36 @@ Local MCP hosting and locally authorized tools are separate from provider websit
 
 ## Screenshots
 
-Screenshots: **pending** — there is no application UI to capture yet.
+Screenshots: **pending** — the P1 UI is covered by an automated Electron smoke test, but no screenshot artifact has been captured.
 
 ## Proposed technology and platforms
 
-The proposed starting stack is Electron, TypeScript, React, and Vite, with SQLite/FTS5 and the official MCP TypeScript SDK evaluated behind explicit compatibility and security checks. pnpm workspaces, validation/state libraries, test tools, packaging, logging, editor, and terminal technologies remain proposals or phase-dependent choices; exact versions and dependencies have not been selected or installed. See the [approved foundation design](docs/superpowers/specs/2026-12-03-uaw-phase-0-foundation-design.md) and [technical research register](docs/architecture/TECHNICAL_RESEARCH.md).
+The P1 implementation uses Electron, TypeScript, React, Vite, SQLite/FTS5, and Playwright; dependency versions are recorded in `package.json` and `package-lock.json`. The official MCP TypeScript SDK, packaging, logging, editor, and terminal technologies remain proposals or phase-dependent choices. A successful build and smoke run on this Windows x64 environment do not certify other Windows versions or architectures. See the [approved foundation design](docs/superpowers/specs/2026-12-03-uaw-phase-0-foundation-design.md) and [technical research register](docs/architecture/TECHNICAL_RESEARCH.md).
 
-- **Primary target:** Windows 11 x64 (planned, not yet supported by a built application).
+- **Primary target:** Windows 11 x64. The Task 5 build and Electron smoke run were performed on Windows x64; the exact Windows release was not captured, so this is not Windows 11 support certification.
 - **Other operating systems/architectures:** compatibility targets to evaluate later; none are currently supported or tested.
 
 ## Prerequisites and development status
 
-There are no project-specific prerequisites or environment setup steps yet because no application or dependency manifest exists.
+The package scripts require Node.js/npm and the dependencies declared in the manifest and lockfile. A clean-checkout installation flow and packaging toolchain have not been verified.
 
 | Activity | Current status |
 |---|---|
-| Install | **Not available** — no package manifest or installable application. |
-| Develop/run | **Not available** — no app source or development script. |
-| Build/package | **Not available** — no build configuration or packaging pipeline. |
-| Test/lint | **Not available** — no test suite, linter, or test command. |
-| Configuration | **Not available** — no runtime configuration schema or settings file. |
+| Install | **Not available** — no installer or packaged application. |
+| Develop/run | `npm run dev` is configured; Task 5 verified startup of the built Electron app, not the development server. |
+| Build/package | `npm run build` is verified on Windows x64. Packaging and release are not available. |
+| Test | `npm test` and `npm run test:e2e` are verified on Windows x64; the E2E scope is the P1 foundation smoke suite. |
+| Configuration | No user-facing runtime configuration schema or settings file is provided. |
 
-Do not infer or run `npm`, `pnpm`, build, test, or lint commands for this repository until the corresponding application files and scripts are intentionally added.
+The E2E suite verifies app startup, P1 renderer text, project create/open/archive, provider partition configuration, and project-operation denial during database failure.
 
 ## Local data and privacy baseline
 
-The proposed application is local-first. Project data should be scoped, shared only explicitly, and kept separate from provider website sessions. Provider credentials and cookies must never be included in workspace exports. Remote provider pages, MCP servers, skills, plugins, and imported content are untrusted inputs; local permissions must be narrow, explicit, and enforced outside model output. These are design requirements, not implemented safeguards. See [Security](docs/product/UX_REQUIREMENTS.md#privacy-and-security-cues), [Requirements](REQUIREMENTS.md), and the [foundation design](docs/superpowers/specs/2026-12-03-uaw-phase-0-foundation-design.md).
+P1 implements a narrow typed project IPC surface with sender/project checks and separate provider partition configuration. Unit and E2E tests cover those boundaries and database-failure denial. The Task 5 provider assertion reads configuration only and does not launch or automate provider websites. These checks cover only the tested P1 slice; they do not establish that all broader privacy and security requirements are implemented. Provider credentials and cookies must never be included in workspace exports. Remote provider pages, MCP servers, skills, plugins, and imported content remain untrusted inputs. See [Security](docs/product/UX_REQUIREMENTS.md#privacy-and-security-cues), [Requirements](REQUIREMENTS.md), and the [foundation design](docs/superpowers/specs/2026-12-03-uaw-phase-0-foundation-design.md).
 
 ## Security reporting
 
-No application security contact, response SLA, or private disclosure process is configured in this documentation-only repository. If reporting a suspected vulnerability, use the repository's private vulnerability-reporting option at [GitHub Security Advisories](https://github.com/aadityasigdel/UltimumAI/security/advisories/new) if it is enabled. Otherwise contact the repository maintainers privately; do not post exploit details publicly before coordinating disclosure.
+No application security contact, response SLA, or private disclosure process is configured for UAW. If reporting a suspected vulnerability, use the repository's private vulnerability-reporting option at [GitHub Security Advisories](https://github.com/aadityasigdel/UltimumAI/security/advisories/new) if it is enabled. Otherwise contact the repository maintainers privately; do not post exploit details publicly before coordinating disclosure.
 
 ## Documentation
 
@@ -71,9 +71,10 @@ No application security contact, response SLA, or private disclosure process is 
 - [UX requirements](docs/product/UX_REQUIREMENTS.md)
 - [Requirement IDs and acceptance criteria](REQUIREMENTS.md)
 - [Repository audit](docs/implementation/REPOSITORY_AUDIT.md)
+- [Phase tracker](docs/implementation/PHASE_TRACKER.md)
 - [Technical research and source register](docs/architecture/TECHNICAL_RESEARCH.md)
 - [Approved Phase 0 foundation design](docs/superpowers/specs/2026-12-03-uaw-phase-0-foundation-design.md)
 
 ## Current status
 
-Task 1's repository audit and technical research are committed. Task 2 establishes the product baseline and requirement IDs. The broader Phase 0 documentation foundation is still in progress; no application implementation has started. The project must stop for foundation review before substantial application work begins.
+Task 5 verifies the P1 Electron foundation smoke suite on Windows x64. The broader Phase 0 documentation foundation remains in progress; P1 is not packaged or released, and P2–P10 remain unstarted. See the [phase tracker](docs/implementation/PHASE_TRACKER.md) for the recorded scope.

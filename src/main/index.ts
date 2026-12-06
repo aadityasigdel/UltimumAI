@@ -58,7 +58,7 @@ function createMainWindow(projectService: ProjectService): void {
     width: 1200,
     height: 800,
     webPreferences: {
-      preload: join(currentDirectory, '../preload/index.mjs'),
+      preload: join(currentDirectory, '../preload/index.cjs'),
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true
