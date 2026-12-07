@@ -29,7 +29,7 @@ type ProjectServices = Pick<
 >
 
 type ProviderControls = {
-  openProviderView(provider: ProviderId): void
+  openProviderView(provider: ProviderId): Promise<boolean>
   closeProviderView(provider: ProviderId): void
 }
 
@@ -174,14 +174,16 @@ export class IpcAuthorization {
     }
   }
 
-  private openProvider(payload: unknown): ProviderOperationResult {
+  private async openProvider(payload: unknown): Promise<ProviderOperationResult> {
     if (!hasExactKeys(payload, ['provider']) || !isSupportedProviderId(payload.provider)) {
       return { ok: false, error: { code: 'PROVIDER_DENIED' } }
     }
 
     try {
-      this.providers.openProviderView(payload.provider)
-      return { ok: true }
+      const loaded = await this.providers.openProviderView(payload.provider)
+      return loaded
+        ? { ok: true, value: { providerId: payload.provider, status: 'open' } }
+        : { ok: false, error: { code: 'PROVIDER_LOAD_FAILED' } }
     } catch {
       return { ok: false, error: { code: 'PROVIDER_DENIED' } }
     }

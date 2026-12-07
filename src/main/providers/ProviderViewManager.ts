@@ -15,7 +15,10 @@ export class ProviderViewManager {
     this.window.on('resize', () => this.layoutProviderViews())
   }
 
-  createProviderView(provider: ProviderId, initialUrl: string): WebContentsView {
+  async createProviderView(
+    provider: ProviderId,
+    initialUrl: string
+  ): Promise<{ ok: true; value: WebContentsView } | { ok: false }> {
     if (this.disposed) throw new Error('Provider view manager is disposed')
     if (this.views.has(provider)) throw new Error(`Provider view already exists: ${provider}`)
 
@@ -43,15 +46,23 @@ export class ProviderViewManager {
     this.views.set(provider, view)
     this.window.contentView.addChildView(view)
     this.setViewBounds(view)
-    void view.webContents.loadURL(initialUrl)
-    return view
+    try {
+      await view.webContents.loadURL(initialUrl)
+      return { ok: true, value: view }
+    } catch {
+      this.views.delete(provider)
+      this.window.contentView.removeChildView(view)
+      this.closeWebContents(view.webContents)
+      return { ok: false }
+    }
   }
 
-  openProviderView(provider: ProviderId): void {
+  async openProviderView(provider: ProviderId): Promise<boolean> {
     const record = getProviderPartitionRecord(provider)
-    if (this.views.has(provider)) return
+    if (this.views.has(provider)) return true
     if (this.views.size > 0) throw new Error('Close the open provider view before switching')
-    this.createProviderView(provider, record.entryUrl)
+    const result = await this.createProviderView(provider, record.entryUrl)
+    return result.ok
   }
 
   closeProviderView(provider: ProviderId): void {

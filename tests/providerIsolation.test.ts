@@ -27,12 +27,16 @@ const electronMocks = vi.hoisted(() => {
   >()
   const children: unknown[] = []
   const windowEvents = new Map<string, (...args: unknown[]) => void>()
+  let nextLoadURL: (() => Promise<void>) | undefined
 
   return {
     views,
     sessions,
     children,
     windowEvents,
+    setNextLoadURL: (loadURL: (() => Promise<void>) | undefined) => {
+      nextLoadURL = loadURL
+    },
     session: {
       fromPartition: vi.fn((partition: string) => {
         let providerSession = sessions.get(partition)
@@ -59,7 +63,7 @@ const electronMocks = vi.hoisted(() => {
           events: new Map(),
           close: vi.fn(),
           isDestroyed: vi.fn(() => false),
-          loadURL: vi.fn(() => Promise.resolve()),
+          loadURL: vi.fn(() => nextLoadURL?.() ?? Promise.resolve()),
           setWindowOpenHandler: vi.fn(),
           on: vi.fn((name: string, handler: (...args: unknown[]) => void) => {
             this.webContents.events.set(name, handler)
@@ -114,6 +118,7 @@ describe('provider session isolation', () => {
     electronMocks.sessions.clear()
     electronMocks.children.length = 0
     electronMocks.windowEvents.clear()
+    electronMocks.setNextLoadURL(undefined)
     vi.clearAllMocks()
   })
 
@@ -127,12 +132,27 @@ describe('provider session isolation', () => {
     expect(() => getProviderPartitionRecord('unknown')).toThrow()
   })
 
-  it('creates remote views without Node integration or a privileged preload', () => {
+  it('waits for provider navigation before exposing a successfully loaded view', async () => {
     const manager = new ProviderViewManager(electronMocks.window as never)
 
-    manager.createProviderView('chatgpt', 'https://chatgpt.com/')
+    let finishNavigation: (() => void) | undefined
+    const navigation = new Promise<void>((resolve) => {
+      finishNavigation = resolve
+    })
+    electronMocks.setNextLoadURL(() => navigation)
+    const createPromise = manager.createProviderView('chatgpt', 'https://chatgpt.com/')
+    let settled = false
+    void createPromise.then(() => {
+      settled = true
+    })
+    await Promise.resolve()
+    expect(settled).toBe(false)
+    finishNavigation?.()
+    const result = await createPromise
 
-    const view = electronMocks.views[0] as unknown as ProviderTestView
+    expect(result.ok).toBe(true)
+    if (!result.ok) throw new Error('Expected provider navigation to succeed')
+    const view = result.value as unknown as ProviderTestView
     expect(view.options.webPreferences).toMatchObject({
       partition: 'persist:chatgpt',
       nodeIntegration: false,
@@ -146,12 +166,26 @@ describe('provider session isolation', () => {
     expect(view.setBounds).toHaveBeenCalledWith({ x: 600, y: 0, width: 600, height: 800 })
   })
 
+  it('reports provider navigation failure and removes the failed view', async () => {
+    const manager = new ProviderViewManager(electronMocks.window as never)
+    electronMocks.setNextLoadURL(() => Promise.reject(new Error('Sensitive provider detail')))
+    const resultPromise = manager.createProviderView('chatgpt', 'https://chatgpt.com/')
+    const createdView = electronMocks.views[0] as unknown as ProviderTestView
+
+    const result = await resultPromise
+
+    expect(result).toEqual({ ok: false })
+    expect(createdView.webContents.close).toHaveBeenCalledOnce()
+    expect(electronMocks.children).toHaveLength(0)
+  })
+
   it('resizes provider views with the main window', () => {
     const manager = new ProviderViewManager(electronMocks.window as never)
-    const view = manager.createProviderView(
+    void manager.createProviderView(
       'chatgpt',
       'https://chatgpt.com/'
-    ) as unknown as ProviderTestView
+    )
+    const view = electronMocks.views[0] as unknown as ProviderTestView
     const onResize = electronMocks.windowEvents.get('resize')!
     electronMocks.window.getContentBounds.mockReturnValue({ width: 800, height: 600 })
     view.setBounds.mockClear()
@@ -163,10 +197,11 @@ describe('provider session isolation', () => {
 
   it('blocks untrusted navigation, popups, external protocols, and permissions', () => {
     const manager = new ProviderViewManager(electronMocks.window as never)
-    const view = manager.createProviderView(
+    void manager.createProviderView(
       'chatgpt',
       'https://chatgpt.com/'
-    ) as unknown as ProviderTestView
+    )
+    const view = electronMocks.views[0] as unknown as ProviderTestView
     const popupHandler = view.webContents.setWindowOpenHandler.mock.calls[0][0] as (
       details: { url: string }
     ) => { action: string }
@@ -197,26 +232,31 @@ describe('provider session isolation', () => {
     expect(checkPermission({} as never, 'media', 'https://chatgpt.com', {} as never)).toBe(false)
   })
 
-  it('rejects an initial URL outside the provider allowlist', () => {
+  it('rejects an initial URL outside the provider allowlist', async () => {
     const manager = new ProviderViewManager(electronMocks.window as never)
 
-    expect(() => manager.createProviderView('chatgpt', 'https://example.com/')).toThrow()
+    await expect(
+      manager.createProviderView('chatgpt', 'https://example.com/')
+    ).rejects.toThrow()
     expect(electronMocks.views).toHaveLength(0)
   })
 
-  it('rejects provider URLs other than the exact supported entry URL', () => {
+  it('rejects provider URLs other than the exact supported entry URL', async () => {
     const manager = new ProviderViewManager(electronMocks.window as never)
 
-    expect(() => manager.createProviderView('chatgpt', 'https://chatgpt.com/custom-path')).toThrow()
+    await expect(
+      manager.createProviderView('chatgpt', 'https://chatgpt.com/custom-path')
+    ).rejects.toThrow()
     expect(electronMocks.views).toHaveLength(0)
   })
 
   it('closes provider webContents when the window closes', () => {
     const manager = new ProviderViewManager(electronMocks.window as never)
-    const view = manager.createProviderView(
+    void manager.createProviderView(
       'claude',
       'https://claude.ai/new'
-    ) as unknown as ProviderTestView
+    )
+    const view = electronMocks.views[0] as unknown as ProviderTestView
     const onClosed = electronMocks.windowEvents.get('closed')!
 
     onClosed()
@@ -228,10 +268,11 @@ describe('provider session isolation', () => {
 
   it('detaches and closes a provider view during explicit teardown', () => {
     const manager = new ProviderViewManager(electronMocks.window as never)
-    const view = manager.createProviderView(
+    void manager.createProviderView(
       'claude',
       'https://claude.ai/new'
-    ) as unknown as ProviderTestView
+    )
+    const view = electronMocks.views[0] as unknown as ProviderTestView
 
     manager.closeProviderView('claude')
 
