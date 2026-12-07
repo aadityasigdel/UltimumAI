@@ -7,6 +7,10 @@ import {
 
 export class ProviderViewManager {
   private readonly views = new Map<ProviderId, WebContentsView>()
+  private readonly pendingLoads = new Map<
+    ProviderId,
+    Promise<{ ok: true; value: WebContentsView } | { ok: false }>
+  >()
   private readonly configuredPartitions = new Set<ProviderId>()
   private disposed = false
 
@@ -20,12 +24,14 @@ export class ProviderViewManager {
     initialUrl: string
   ): Promise<{ ok: true; value: WebContentsView } | { ok: false }> {
     if (this.disposed) throw new Error('Provider view manager is disposed')
-    if (this.views.has(provider)) throw new Error(`Provider view already exists: ${provider}`)
-
     const record = getProviderPartitionRecord(provider)
     if (initialUrl !== record.entryUrl || !isAllowedProviderUrl(provider, initialUrl)) {
       throw new TypeError(`URL is not allowed for provider: ${provider}`)
     }
+
+    const pendingLoad = this.pendingLoads.get(provider)
+    if (pendingLoad) return pendingLoad
+    if (this.views.has(provider)) throw new Error(`Provider view already exists: ${provider}`)
 
     this.configurePartition(provider, record.partition)
 
@@ -46,19 +52,28 @@ export class ProviderViewManager {
     this.views.set(provider, view)
     this.window.contentView.addChildView(view)
     this.setViewBounds(view)
-    try {
-      await view.webContents.loadURL(initialUrl)
-      return { ok: true, value: view }
-    } catch {
-      this.views.delete(provider)
-      this.window.contentView.removeChildView(view)
-      this.closeWebContents(view.webContents)
-      return { ok: false }
-    }
+
+    let loadPromise: Promise<{ ok: true; value: WebContentsView } | { ok: false }>
+    loadPromise = Promise.resolve()
+      .then(() => view.webContents.loadURL(initialUrl))
+      .then(() => ({ ok: true as const, value: view }))
+      .catch(() => {
+        this.views.delete(provider)
+        this.window.contentView.removeChildView(view)
+        this.closeWebContents(view.webContents)
+        return { ok: false as const }
+      })
+      .finally(() => {
+        if (this.pendingLoads.get(provider) === loadPromise) this.pendingLoads.delete(provider)
+      })
+    this.pendingLoads.set(provider, loadPromise)
+    return loadPromise
   }
 
   async openProviderView(provider: ProviderId): Promise<boolean> {
     const record = getProviderPartitionRecord(provider)
+    const pendingLoad = this.pendingLoads.get(provider)
+    if (pendingLoad) return (await pendingLoad).ok
     if (this.views.has(provider)) return true
     if (this.views.size > 0) throw new Error('Close the open provider view before switching')
     const result = await this.createProviderView(provider, record.entryUrl)

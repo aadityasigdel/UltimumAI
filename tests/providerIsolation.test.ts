@@ -166,6 +166,53 @@ describe('provider session isolation', () => {
     expect(view.setBounds).toHaveBeenCalledWith({ x: 600, y: 0, width: 600, height: 800 })
   })
 
+  it('waits for one shared navigation before resolving concurrent provider opens', async () => {
+    const manager = new ProviderViewManager(electronMocks.window as never)
+
+    let finishNavigation: (() => void) | undefined
+    const navigation = new Promise<void>((resolve) => {
+      finishNavigation = resolve
+    })
+    electronMocks.setNextLoadURL(() => navigation)
+
+    const firstOpen = manager.openProviderView('chatgpt')
+    const secondOpen = manager.openProviderView('chatgpt')
+    let firstSettled = false
+    let secondSettled = false
+    void firstOpen.then(() => {
+      firstSettled = true
+    })
+    void secondOpen.then(() => {
+      secondSettled = true
+    })
+
+    await Promise.resolve()
+
+    expect(electronMocks.views[0].webContents.loadURL).toHaveBeenCalledOnce()
+    expect([firstSettled, secondSettled]).toEqual([false, false])
+
+    finishNavigation?.()
+    await expect(Promise.all([firstOpen, secondOpen])).resolves.toEqual([true, true])
+  })
+
+  it('rejects an invalid URL even while that provider is loading', async () => {
+    const manager = new ProviderViewManager(electronMocks.window as never)
+
+    let finishNavigation: (() => void) | undefined
+    const navigation = new Promise<void>((resolve) => {
+      finishNavigation = resolve
+    })
+    electronMocks.setNextLoadURL(() => navigation)
+    const validOpen = manager.createProviderView('chatgpt', 'https://chatgpt.com/')
+    const invalidOpen = manager.createProviderView('chatgpt', 'https://example.com/')
+
+    finishNavigation?.()
+    await validOpen
+
+    await expect(invalidOpen).rejects.toThrow()
+    expect(electronMocks.views).toHaveLength(1)
+  })
+
   it('reports provider navigation failure and removes the failed view', async () => {
     const manager = new ProviderViewManager(electronMocks.window as never)
     electronMocks.setNextLoadURL(() => Promise.reject(new Error('Sensitive provider detail')))
