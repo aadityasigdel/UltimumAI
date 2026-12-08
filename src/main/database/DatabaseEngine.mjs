@@ -12,9 +12,14 @@ function isSqliteError(error) {
 }
 
 export class DatabaseEngine {
-  constructor(databasePath, initialMigration) {
+  constructor(databasePath, initialMigration, workflowMigration = null) {
     this.databasePath = databasePath
-    this.initialMigration = initialMigration
+    this.migrations = [
+      { version: 1, name: '001_initial.sql', sql: initialMigration },
+      ...(workflowMigration
+        ? [{ version: 2, name: '002_p2_workflows.sql', sql: workflowMigration }]
+        : [])
+    ]
     this.database = null
   }
 
@@ -28,6 +33,12 @@ export class DatabaseEngine {
         this.database.pragma('journal_mode = WAL')
       }
       this.migrate()
+      if (this.database.pragma('foreign_keys', { simple: true }) !== 1) {
+        throw new DatabaseUnavailableError()
+      }
+      if (this.database.pragma('foreign_key_check').length !== 0) {
+        throw new DatabaseUnavailableError()
+      }
     } catch {
       this.database?.close()
       this.database = null
@@ -109,22 +120,26 @@ export class DatabaseEngine {
       .prepare('SELECT version, name FROM schema_migrations ORDER BY version')
       .all()
     if (
-      applied.length > 1 ||
-      (applied.length === 1 &&
-        (applied[0].version !== 1 || applied[0].name !== '001_initial.sql'))
+      applied.length > this.migrations.length ||
+      applied.some(
+        (migration, index) =>
+          migration.version !== this.migrations[index].version ||
+          migration.name !== this.migrations[index].name
+      )
     ) {
       throw new DatabaseUnavailableError()
     }
-    if (applied.length === 1) return
 
-    database.transaction(() => {
-      database.exec(this.initialMigration)
-      database
-        .prepare(
-          'INSERT INTO schema_migrations(version, name, applied_at) VALUES (?, ?, ?)'
-        )
-        .run(1, '001_initial.sql', new Date().toISOString())
-    })()
+    for (const migration of this.migrations.slice(applied.length)) {
+      database.transaction(() => {
+        database.exec(migration.sql)
+        database
+          .prepare(
+            'INSERT INTO schema_migrations(version, name, applied_at) VALUES (?, ?, ?)'
+          )
+          .run(migration.version, migration.name, new Date().toISOString())
+      })()
+    }
   }
 
   requireDatabase() {

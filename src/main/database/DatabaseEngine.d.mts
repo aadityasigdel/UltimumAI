@@ -5,7 +5,7 @@ type Statement<T> = {
 }
 
 export declare class DatabaseEngine {
-  constructor(databasePath: string, initialMigration: string)
+  constructor(databasePath: string, initialMigration: string, workflowMigration?: string | null)
   open(): void
   close(): void
   transaction<T>(operation: () => T): T

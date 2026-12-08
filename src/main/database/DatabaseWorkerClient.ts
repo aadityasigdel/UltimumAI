@@ -1,7 +1,10 @@
 import { Worker } from 'node:worker_threads'
 import initialMigration from './migrations/001_initial.sql?raw'
+import workflowMigration from './migrations/002_p2_workflows.sql?raw'
 import { DatabaseUnavailableError, ProjectOperationDeniedError } from './errors.mjs'
 import type { Project } from '../projects/ProjectRepository'
+import type { ImportMetadata, ImportedConversation } from '../workflows/ConversationRepository'
+import type { MemoryDraft, MemoryEdit, MemoryItem, MemoryVersion } from '../workflows/MemoryRepository'
 
 type WorkerResponse =
   | { id: number; ok: true; value: unknown }
@@ -20,7 +23,7 @@ export class DatabaseWorkerClient {
 
   constructor(databasePath: string) {
     this.worker = new Worker(new URL('./DatabaseWorker.mjs', import.meta.url), {
-      workerData: { databasePath, initialMigration }
+      workerData: { databasePath, initialMigration, workflowMigration }
     })
     this.worker.on('message', (response: WorkerResponse) => this.onMessage(response))
     this.worker.on('error', () => this.failPending())
@@ -67,6 +70,52 @@ export class DatabaseWorkerClient {
 
   migrationVersions(): Promise<number[]> {
     return this.request<number[]>('migrationVersions')
+  }
+
+  importText(
+    projectId: string,
+    content: string,
+    metadata?: ImportMetadata
+  ): Promise<ImportedConversation> {
+    return this.request<ImportedConversation>('importText', {
+      projectId,
+      content,
+      metadata
+    })
+  }
+
+  getConversation(
+    projectId: string,
+    conversationId: string
+  ): Promise<ImportedConversation | null> {
+    return this.request<ImportedConversation | null>('getConversation', {
+      projectId,
+      conversationId
+    })
+  }
+
+  listConversations(projectId: string): Promise<ImportedConversation[]> {
+    return this.request<ImportedConversation[]>('listConversations', { projectId })
+  }
+
+  createMemory(projectId: string, input: MemoryDraft): Promise<MemoryItem> {
+    return this.request<MemoryItem>('createMemory', { projectId, input })
+  }
+
+  editMemory(projectId: string, memoryId: string, input: MemoryEdit): Promise<MemoryItem> {
+    return this.request<MemoryItem>('editMemory', { projectId, memoryId, input })
+  }
+
+  deleteMemory(projectId: string, memoryId: string): Promise<void> {
+    return this.request<void>('deleteMemory', { projectId, memoryId })
+  }
+
+  searchMemory(projectId: string, query: string): Promise<MemoryItem[]> {
+    return this.request<MemoryItem[]>('searchMemory', { projectId, query })
+  }
+
+  memoryVersions(projectId: string, memoryId: string): Promise<MemoryVersion[]> {
+    return this.request<MemoryVersion[]>('memoryVersions', { projectId, memoryId })
   }
 
   close(): Promise<void> {

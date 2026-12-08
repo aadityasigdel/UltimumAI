@@ -34,7 +34,9 @@ describe('Electron and Windows SQLite compatibility', () => {
     client.open()
 
     expect(client.fts5Available()).toBe(true)
-    expect(client.migrationVersions()).toEqual([1])
+    expect(client.migrationVersions()).toEqual([1, 2])
+    expect(client.prepare('PRAGMA foreign_keys').get()).toEqual({ foreign_keys: 1 })
+    expect(client.prepare('PRAGMA foreign_key_check').all()).toEqual([])
 
     client.close()
   })
@@ -51,7 +53,7 @@ describe('Electron and Windows SQLite compatibility', () => {
 
     const second = new DatabaseClient(path)
     second.open()
-    expect(second.migrationVersions()).toEqual([1])
+    expect(second.migrationVersions()).toEqual([1, 2])
     expect(new ProjectRepository(second).get(project.id)?.name).toBe('Persisted')
     second.close()
   })
@@ -69,7 +71,7 @@ describe('Electron and Windows SQLite compatibility', () => {
         applied_at TEXT NOT NULL
       );
       INSERT INTO schema_migrations(version, name, applied_at)
-      VALUES (2, '002_future.sql', '2026-12-04T00:00:00.000Z');
+      VALUES (3, '003_future.sql', '2026-12-04T00:00:00.000Z');
     `)
     fixture.close()
 
