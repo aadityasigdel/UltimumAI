@@ -5,6 +5,13 @@ import { DatabaseUnavailableError, ProjectOperationDeniedError } from './errors.
 import type { Project } from '../projects/ProjectRepository'
 import type { ImportMetadata, ImportedConversation } from '../workflows/ConversationRepository'
 import type { MemoryDraft, MemoryEdit, MemoryItem, MemoryVersion } from '../workflows/MemoryRepository'
+import type {
+  SelectedSkill,
+  Skill,
+  SkillDraft,
+  SkillEdit,
+  SkillVersion
+} from '../workflows/SkillRepository'
 
 type WorkerResponse =
   | { id: number; ok: true; value: unknown }
@@ -116,6 +123,42 @@ export class DatabaseWorkerClient {
 
   memoryVersions(projectId: string, memoryId: string): Promise<MemoryVersion[]> {
     return this.request<MemoryVersion[]>('memoryVersions', { projectId, memoryId })
+  }
+
+  createSkill(projectId: string, input: SkillDraft): Promise<Skill> {
+    return this.request<Skill>('createSkill', { projectId, input })
+  }
+
+  getSkill(projectId: string, skillId: string): Promise<Skill | null> {
+    return this.request<Skill | null>('getSkill', { projectId, skillId })
+  }
+
+  listSkills(projectId: string): Promise<Skill[]> {
+    return this.request<Skill[]>('listSkills', { projectId })
+  }
+
+  updateSkill(projectId: string, skillId: string, input: SkillEdit): Promise<Skill> {
+    return this.request<Skill>('updateSkill', { projectId, skillId, input })
+  }
+
+  deleteSkill(projectId: string, skillId: string): Promise<void> {
+    return this.request<void>('deleteSkill', { projectId, skillId })
+  }
+
+  skillVersions(projectId: string, skillId: string): Promise<SkillVersion[]> {
+    return this.request<SkillVersion[]>('skillVersions', { projectId, skillId })
+  }
+
+  selectSkill(projectId: string, skillId: string): Promise<SelectedSkill> {
+    return this.request<SelectedSkill>('selectSkill', { projectId, skillId })
+  }
+
+  deselectSkill(projectId: string, skillId: string): Promise<void> {
+    return this.request<void>('deselectSkill', { projectId, skillId })
+  }
+
+  selectedSkills(projectId: string): Promise<SelectedSkill[]> {
+    return this.request<SelectedSkill[]>('selectedSkills', { projectId })
   }
 
   close(): Promise<void> {
