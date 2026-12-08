@@ -73,6 +73,12 @@ BEGIN
   SELECT RAISE(ABORT, 'memory versions are immutable');
 END;
 
+CREATE TRIGGER memory_versions_no_delete
+BEFORE DELETE ON memory_versions
+BEGIN
+  SELECT RAISE(ABORT, 'memory versions are immutable');
+END;
+
 CREATE VIRTUAL TABLE memory_fts USING fts5(
   memory_id UNINDEXED,
   project_id UNINDEXED,

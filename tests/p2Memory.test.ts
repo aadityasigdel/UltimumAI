@@ -107,6 +107,31 @@ describe('P2 project memory', () => {
     }
   })
 
+  it('rejects deleting a memory version and preserves the revision', () => {
+    const database = new DatabaseClient(':memory:')
+    database.open()
+    try {
+      const projectId = new ProjectRepository(database).create('Immutable revisions').id
+      const created = new MemoryRepository(database).create(projectId, {
+        content: 'preserved revision',
+        source: 'user'
+      })
+
+      expect(() =>
+        database.prepare('DELETE FROM memory_versions WHERE memory_id = ?').run(created.id)
+      ).toThrow()
+      expect(
+        database
+          .prepare<{ count: number }>(
+            'SELECT COUNT(*) AS count FROM memory_versions WHERE memory_id = ?'
+          )
+          .get(created.id)
+      ).toEqual({ count: 1 })
+    } finally {
+      database.close()
+    }
+  })
+
   it('does not persist provider credentials, cookies, or tokens in memory records', async () => {
     const client = new DatabaseWorkerClient(':memory:')
     clients.push(client)
