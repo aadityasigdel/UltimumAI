@@ -70,7 +70,7 @@ describe('P2 project skills', () => {
     })
   })
 
-  it('pins selected revisions and supports deselection', async () => {
+  it('keeps selected revisions pinned across updates and supports deselection', async () => {
     const client = new DatabaseWorkerClient(':memory:')
     clients.push(client)
     const projectId = await createProject(client, 'Selection')
@@ -82,6 +82,7 @@ describe('P2 project skills', () => {
       scope: 'project'
     })
     await skills.select(projectId, created.id)
+    await skills.update(projectId, created.id, { content: 'revision two' })
     expect(await skills.selected(projectId)).toEqual([
       expect.objectContaining({
         skillId: created.id,
@@ -90,6 +91,10 @@ describe('P2 project skills', () => {
         content: 'revision one'
       })
     ])
+    expect((await skills.list(projectId))[0]).toMatchObject({
+      revision: 2,
+      content: 'revision two'
+    })
     await skills.deselect(projectId, created.id)
     expect(await skills.selected(projectId)).toEqual([])
   })

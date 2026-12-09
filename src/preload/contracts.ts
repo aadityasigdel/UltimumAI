@@ -1,3 +1,24 @@
+import type {
+  CapsuleDraft,
+  CapsuleEdit,
+  CapsuleHandoff,
+  CapsuleHandoffRecord,
+  CapsuleRevision
+} from '../main/workflows/CapsuleRepository'
+import type {
+  MemoryDraft,
+  MemoryEdit,
+  MemoryItem,
+  MemoryVersion
+} from '../main/workflows/MemoryRepository'
+import type {
+  SelectedSkill,
+  Skill,
+  SkillDraft,
+  SkillEdit,
+  SkillVersion
+} from '../main/workflows/SkillRepository'
+
 export type ProjectMetadata = {
   id: string
   name: string
@@ -45,25 +66,25 @@ export interface P2Api {
   mcpStatus(): Promise<P2Result<{ enabled: false; reason: 'BLOCKED_OS_ISOLATION_EVIDENCE_REQUIRED' }>>
   importText(projectId: string, content: string, metadata?: ImportMetadata): Promise<P2Result>
   listImports(projectId: string): Promise<P2Result>
-  searchMemory(projectId: string, query: string): Promise<P2Result>
-  createMemory(projectId: string, draft: unknown): Promise<P2Result>
-  editMemory(projectId: string, memoryId: string, edit: unknown): Promise<P2Result>
-  deleteMemory(projectId: string, memoryId: string): Promise<P2Result>
-  memoryVersions(projectId: string, memoryId: string): Promise<P2Result>
-  listSkills(projectId: string): Promise<P2Result>
-  createSkill(projectId: string, draft: unknown): Promise<P2Result>
-  updateSkill(projectId: string, skillId: string, edit: unknown): Promise<P2Result>
-  deleteSkill(projectId: string, skillId: string): Promise<P2Result>
-  skillVersions(projectId: string, skillId: string): Promise<P2Result>
-  selectSkill(projectId: string, skillId: string): Promise<P2Result>
-  deselectSkill(projectId: string, skillId: string): Promise<P2Result>
-  selectedSkills(projectId: string): Promise<P2Result>
-  createCapsule(projectId: string, draft: unknown): Promise<P2Result>
-  editCapsule(projectId: string, capsuleId: string, edit: unknown): Promise<P2Result>
-  getCapsule(projectId: string, capsuleId: string, revision: number): Promise<P2Result>
-  reviewCapsule(projectId: string, capsuleId: string, revisionId: string): Promise<P2Result>
-  handoffCapsule(projectId: string, capsuleId: string, revisionId: string, operation: 'copy' | 'export'): Promise<P2Result>
-  capsuleHandoffRecords(projectId: string, capsuleId: string, revisionId: string): Promise<P2Result>
+  searchMemory(projectId: string, query: string): Promise<P2Result<MemoryItem[]>>
+  createMemory(projectId: string, draft: MemoryDraft): Promise<P2Result<MemoryItem>>
+  editMemory(projectId: string, memoryId: string, edit: MemoryEdit): Promise<P2Result<MemoryItem>>
+  deleteMemory(projectId: string, memoryId: string): Promise<P2Result<void>>
+  memoryVersions(projectId: string, memoryId: string): Promise<P2Result<MemoryVersion[]>>
+  listSkills(projectId: string): Promise<P2Result<Skill[]>>
+  createSkill(projectId: string, draft: SkillDraft): Promise<P2Result<Skill>>
+  updateSkill(projectId: string, skillId: string, edit: SkillEdit): Promise<P2Result<Skill>>
+  deleteSkill(projectId: string, skillId: string): Promise<P2Result<void>>
+  skillVersions(projectId: string, skillId: string): Promise<P2Result<SkillVersion[]>>
+  selectSkill(projectId: string, skillId: string): Promise<P2Result<SelectedSkill>>
+  deselectSkill(projectId: string, skillId: string): Promise<P2Result<void>>
+  selectedSkills(projectId: string): Promise<P2Result<SelectedSkill[]>>
+  createCapsule(projectId: string, draft: CapsuleDraft): Promise<P2Result<CapsuleRevision>>
+  editCapsule(projectId: string, capsuleId: string, edit: CapsuleEdit): Promise<P2Result<CapsuleRevision>>
+  getCapsule(projectId: string, capsuleId: string, revision: number): Promise<P2Result<CapsuleRevision | null>>
+  reviewCapsule(projectId: string, capsuleId: string, revisionId: string): Promise<P2Result<CapsuleRevision>>
+  handoffCapsule(projectId: string, capsuleId: string, revisionId: string, operation: 'copy' | 'export'): Promise<P2Result<CapsuleHandoff>>
+  capsuleHandoffRecords(projectId: string, capsuleId: string, revisionId: string): Promise<P2Result<CapsuleHandoffRecord[]>>
 }
 
 export interface UawApi {
