@@ -2,18 +2,21 @@
 
 | Phase | Status | Evidence |
 |---|---|---|
-| P0 | In progress | Foundation documentation and Task 6 review |
+| P0 | Approved/complete | Approved foundation documentation and Task 6 consistency review |
 | P1 | Implemented; smoke verified | Task 5 plus final surface/failure fixes: `npm test`, `npm run build`, and `npm run test:e2e` pass on Windows x64. Scope includes project CRUD, manual provider open/close controls for fixed allowlisted entry URLs in isolated side-by-side views, and distinct database execution-failure reporting. E2E verifies the controls render but does not open live provider sites. No submission, extraction, result insertion, MCP, or provider automation. Not packaged or released. |
 | P2 | Partial; local workflows implemented | P2 import, searchable/editable/deletable memory, selectable data-only project skills, reviewed capsule handoff, IPC, and workspace integration are implemented; focused unit/IPC coverage and Electron E2E cover these workflows and project isolation. MCP remains blocked. No provider submission, scraping, extraction, result insertion, executable skills, plugins, or side effects. |
 | MCP | Blocked | MCP launch/status are denied by default. Remote MCP is disabled. MCP implementation, compatibility evidence, and OS-isolation evidence do not exist, so local MCP is not marked complete or available. |
-| P3-P10 | Not started | No implementation evidence |
+| P3-001 | Designed; not implemented | Approved P3 permission-gates design; no application evidence workflow |
+| P3-002 | Deferred | Concrete eligible action and authorization boundary not established |
+| P4 | Not started | No implementation evidence |
+| P5-P10 | Roadmap-level work only | No formal implementation approval or requirement phase beyond the P4 baseline |
 
 ## P0 completion checklist
 
-- [ ] Repository audit complete
-- [ ] Requirements complete
-- [ ] Architecture and contracts complete
-- [ ] Security and ADRs complete
-- [ ] Roadmap/testing complete
-- [ ] Cross-document review complete
-- [ ] Human/user foundation approval recorded
+- [x] Repository audit complete
+- [x] Requirements complete
+- [x] Architecture and contracts complete
+- [x] Security and ADRs complete
+- [x] Roadmap/testing complete
+- [x] Cross-document review complete
+- [x] Human/user foundation approval recorded
