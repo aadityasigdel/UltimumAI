@@ -12,7 +12,7 @@ function isSqliteError(error) {
 }
 
 export class DatabaseEngine {
-  constructor(databasePath, initialMigration, workflowMigration = null, capsuleMigration = null) {
+  constructor(databasePath, initialMigration, workflowMigration = null, capsuleMigration = null, providerEvidenceMigration = null) {
     this.databasePath = databasePath
     this.migrations = [
       { version: 1, name: '001_initial.sql', sql: initialMigration },
@@ -21,6 +21,9 @@ export class DatabaseEngine {
         : []),
       ...(workflowMigration && capsuleMigration
         ? [{ version: 3, name: '003_p2_capsule_handoff.sql', sql: capsuleMigration }]
+        : []),
+      ...(workflowMigration && capsuleMigration && providerEvidenceMigration
+        ? [{ version: 4, name: '004_p3_provider_evidence.sql', sql: providerEvidenceMigration }]
         : [])
     ]
     this.database = null

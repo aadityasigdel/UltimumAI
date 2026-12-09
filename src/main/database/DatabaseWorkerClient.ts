@@ -2,6 +2,7 @@ import { Worker } from 'node:worker_threads'
 import initialMigration from './migrations/001_initial.sql?raw'
 import workflowMigration from './migrations/002_p2_workflows.sql?raw'
 import capsuleMigration from './migrations/003_p2_capsule_handoff.sql?raw'
+import providerEvidenceMigration from './migrations/004_p3_provider_evidence.sql?raw'
 import { DatabaseUnavailableError, ProjectOperationDeniedError } from './errors.mjs'
 import type { Project } from '../projects/ProjectRepository'
 import type { ImportMetadata, ImportedConversation } from '../workflows/ConversationRepository'
@@ -21,6 +22,14 @@ import type {
   SkillEdit,
   SkillVersion
 } from '../workflows/SkillRepository'
+import type {
+  ProviderCapabilityEvidence,
+  ProviderCapabilityDraft,
+  ProviderEvidenceSnapshot,
+  ProviderPermissionDraft,
+  ProviderPermissionRecord,
+  ProviderPermissionReview
+} from '../workflows/ProviderEvidenceRepository'
 
 type WorkerResponse =
   | { id: number; ok: true; value: unknown }
@@ -39,7 +48,13 @@ export class DatabaseWorkerClient {
 
   constructor(databasePath: string) {
     this.worker = new Worker(new URL('./DatabaseWorker.mjs', import.meta.url), {
-      workerData: { databasePath, initialMigration, workflowMigration, capsuleMigration }
+      workerData: {
+        databasePath,
+        initialMigration,
+        workflowMigration,
+        capsuleMigration,
+        providerEvidenceMigration
+      }
     })
     this.worker.on('message', (response: WorkerResponse) => this.onMessage(response))
     this.worker.on('error', () => this.failPending())
@@ -86,6 +101,20 @@ export class DatabaseWorkerClient {
 
   migrationVersions(): Promise<number[]> {
     return this.request<number[]>('migrationVersions')
+  }
+
+  recordPermissionReview(
+    draft: ProviderPermissionDraft
+  ): Promise<{ record: ProviderPermissionRecord; review: ProviderPermissionReview }> {
+    return this.request('recordPermissionReview', { draft })
+  }
+
+  recordCapabilityReview(draft: ProviderCapabilityDraft): Promise<ProviderCapabilityEvidence> {
+    return this.request<ProviderCapabilityEvidence>('recordCapabilityReview', { draft })
+  }
+
+  listEvidence(): Promise<ProviderEvidenceSnapshot> {
+    return this.request<ProviderEvidenceSnapshot>('listEvidence')
   }
 
   importText(
