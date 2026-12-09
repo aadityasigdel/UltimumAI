@@ -10,6 +10,7 @@ import type {
   ProviderOperationResult
 } from '../../preload/contracts'
 import { isSupportedProviderId } from '../providers/ProviderPartition'
+import type { P2Ipc } from './P2Ipc'
 
 type Frame = { readonly url: string }
 
@@ -106,7 +107,8 @@ export class IpcAuthorization {
     private readonly projects: ProjectServices,
     private readonly trustedContents: RendererContents,
     private readonly isTrustedFrameUrl: (url: string) => boolean,
-    private readonly providers: ProviderControls
+    private readonly providers: ProviderControls,
+    private readonly p2: P2Ipc | null = null
   ) {}
 
   handle(
@@ -117,6 +119,8 @@ export class IpcAuthorization {
     AppHealth | ProjectResult | ProjectListResult | ProviderOperationResult | ReturnType<typeof failure>
   > {
     if (!this.isTrustedSender(event)) return Promise.resolve(DENIED)
+    if (channel.startsWith('p2:')) return this.p2?.handle(channel, event, ...args) ??
+      Promise.resolve(DENIED)
     if (PROVIDER_CHANNELS.has(channel)) return this.handleRequest(channel, event, args)
     if (!PROJECT_CHANNELS.has(channel)) return this.handleRequest(channel, event, args)
 
@@ -235,6 +239,7 @@ export class IpcAuthorization {
     if (!result.ok) return failure(result)
     if (result.value.id !== projectId || result.value.status !== 'active') return DENIED
     this.activeProjectId = projectId
+    this.p2?.setActiveProject(projectId)
     return { ok: true, value: toMetadata(result.value) }
   }
 
@@ -250,6 +255,7 @@ export class IpcAuthorization {
     if (!result.ok) return failure(result)
     if (result.value.id !== projectId || result.value.status !== 'archived') return DENIED
     this.activeProjectId = null
+    this.p2?.setActiveProject(null)
     return { ok: true, value: toMetadata(result.value) }
   }
 }

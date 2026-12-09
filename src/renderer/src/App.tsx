@@ -1,15 +1,15 @@
 import { ProjectsPanel } from './features/projects/ProjectsPanel'
 import { ProvidersPanel } from './features/providers/ProvidersPanel'
-import { SkillPanel } from './features/p2/SkillPanel'
+import { P2Workspace } from './features/p2/P2Workspace'
 import './App.css'
 
 export default function App() {
   return (
     <main className="workspace-shell">
-      <h1>UltimumAI P1</h1>
+      <h1>UltimumAI P2</h1>
       <ProjectsPanel />
       <ProvidersPanel />
-      <SkillPanel />
+      <P2Workspace />
     </main>
   )
 }

@@ -270,6 +270,9 @@ export function ProjectsPanel() {
         return
       }
       dispatch({ type: 'project-opened', projectId })
+      window.dispatchEvent(new CustomEvent('uaw-project-opened', {
+        detail: { projectId }
+      }))
     } catch {
       dispatch({ type: 'operation-failed', code: 'DATABASE_UNAVAILABLE' })
     }
@@ -322,6 +325,9 @@ export function ProjectsPanel() {
         return
       }
       dispatch({ type: 'project-archived', projectId })
+      window.dispatchEvent(new CustomEvent('uaw-project-archived', {
+        detail: { projectId }
+      }))
     } catch {
       dispatch({ type: 'operation-failed', code: 'DATABASE_UNAVAILABLE' })
     }

@@ -121,7 +121,30 @@ describe('Electron foundation smoke', () => {
       'project:rename',
       'project:archive',
       'provider:open',
-      'provider:close'
+      'provider:close',
+      'p2:mcp:status',
+      'p2:mcp:launch',
+      'p2:import:list',
+      'p2:import:text',
+      'p2:memory:search',
+      'p2:memory:create',
+      'p2:memory:edit',
+      'p2:memory:delete',
+      'p2:memory:versions',
+      'p2:skills:list',
+      'p2:skills:create',
+      'p2:skills:update',
+      'p2:skills:delete',
+      'p2:skills:versions',
+      'p2:skills:select',
+      'p2:skills:deselect',
+      'p2:skills:selected',
+      'p2:capsule:create',
+      'p2:capsule:edit',
+      'p2:capsule:get',
+      'p2:capsule:review',
+      'p2:capsule:handoff',
+      'p2:capsule:handoff-records'
     ])
 
     const window = electronMocks.windows[0]
@@ -168,10 +191,13 @@ describe('Electron foundation smoke', () => {
 
     const uawApi = electronMocks.exposedGlobals.uaw as {
       health: () => Promise<unknown>
+      p2: Record<string, (...args: unknown[]) => Promise<unknown>>
       providers: Record<string, (...args: unknown[]) => Promise<unknown>>
       projects: Record<string, (...args: unknown[]) => Promise<unknown>>
     }
-    expect(Object.keys(uawApi)).toEqual(['health', 'providers', 'projects'])
+    expect(Object.keys(uawApi)).toEqual(['health', 'p2', 'providers', 'projects'])
+    expect(Object.keys(uawApi.p2)).toContain('mcpStatus')
+    expect(Object.keys(uawApi.p2)).not.toContain('launchMcp')
     expect(Object.keys(uawApi.providers)).toEqual(['open', 'close'])
     expect(Object.keys(uawApi.projects)).toEqual(['list', 'create', 'open', 'rename', 'archive'])
     await expect(uawApi.health()).resolves.toEqual({ status: 'ok' })
