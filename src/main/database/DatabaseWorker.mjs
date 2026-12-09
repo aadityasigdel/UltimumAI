@@ -113,7 +113,7 @@ parentPort.on('message', ({ id, action, payload }) => {
         )
         break
       case 'capsuleHandoffRecords':
-        value = capsules.handoffRecords(payload.projectId, payload.capsuleId)
+        value = capsules.handoffRecords(payload.projectId, payload.capsuleId, payload.revisionId)
         break
       case 'createMemory':
         value = memories.create(payload.projectId, payload.input)

@@ -374,19 +374,30 @@ export class CapsuleRepository {
     }
   }
 
-  handoffRecords(projectId: string, capsuleId: string): CapsuleHandoffRecord[] {
+  handoffRecords(
+    projectId: string,
+    capsuleId: string,
+    revisionId: string
+  ): CapsuleHandoffRecord[] {
     this.requireProject(projectId)
     this.validateId(capsuleId)
+    this.validateId(revisionId)
     try {
       const owner = this.database.prepare<{ id: string }>(
         'SELECT id FROM context_capsules WHERE id = ? AND project_id = ?'
       ).get(capsuleId, projectId)
       if (!owner) throw new ProjectOperationDeniedError()
+      const revision = this.database.prepare<{ id: string }>(
+        `SELECT id FROM context_capsule_revisions
+         WHERE id = ? AND capsule_id = ? AND project_id = ?`
+      ).get(revisionId, capsuleId, projectId)
+      if (!revision) throw new ProjectOperationDeniedError()
       return this.database.prepare<HandoffRow>(
         `SELECT id, project_id, capsule_id, revision_id, operation, snapshot_sha256, created_at
-         FROM capsule_handoff_records WHERE project_id = ? AND capsule_id = ?
+         FROM capsule_handoff_records
+         WHERE project_id = ? AND capsule_id = ? AND revision_id = ?
          ORDER BY created_at, id`
-      ).all(projectId, capsuleId).map((row) => this.toHandoffRecord(row))
+      ).all(projectId, capsuleId, revisionId).map((row) => this.toHandoffRecord(row))
     } catch (error) {
       this.rethrow(error)
     }

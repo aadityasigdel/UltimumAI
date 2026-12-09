@@ -35,6 +35,16 @@ function hasExactKeys(value: unknown, keys: readonly string[]): value is Record<
     sortedActual.every((key, index) => key === sortedExpected[index])
 }
 
+function hasOnlyKeys(value: unknown, keys: readonly string[]): value is Record<string, unknown> {
+  if (!isRecord(value)) return false
+  const allowed = new Set(keys)
+  return Reflect.ownKeys(value).every((key) => typeof key === 'string' && allowed.has(key))
+}
+
+function hasRequiredKeys(value: Record<string, unknown>, keys: readonly string[]): boolean {
+  return keys.every((key) => Object.prototype.hasOwnProperty.call(value, key))
+}
+
 function validProjectId(value: unknown): value is string {
   return typeof value === 'string' && PROJECT_ID_PATTERN.test(value)
 }
@@ -43,8 +53,97 @@ function validText(value: unknown, max = 200_000): value is string {
   return typeof value === 'string' && value.length > 0 && value.length <= max
 }
 
+function validOptionalText(value: unknown, max: number): boolean {
+  return value === undefined || (typeof value === 'string' && value.length <= max)
+}
+
 function validId(value: unknown): value is string {
   return typeof value === 'string' && PROJECT_ID_PATTERN.test(value)
+}
+
+function validMemoryDraft(value: unknown): boolean {
+  return hasOnlyKeys(value, ['content', 'source', 'attribution', 'sourceTimestamp']) &&
+    hasRequiredKeys(value, ['content', 'source']) &&
+    validText(value.content, 50_000) &&
+    validText(value.source, 500) &&
+    validOptionalText(value.attribution, 500) &&
+    validOptionalText(value.sourceTimestamp, 100)
+}
+
+function validMemoryEdit(value: unknown): boolean {
+  return hasOnlyKeys(value, ['content', 'actor']) &&
+    hasRequiredKeys(value, ['content']) &&
+    validText(value.content, 50_000) &&
+    validOptionalText(value.actor, 200)
+}
+
+function validSkillDraft(value: unknown): boolean {
+  if (!hasOnlyKeys(value, [
+    'name', 'content', 'instructionContent', 'source', 'publisher', 'scope', 'attribution', 'actor'
+  ]) || !hasRequiredKeys(value, ['name'])) return false
+  const content = value.instructionContent ?? value.content
+  return validText(value.name, 120) &&
+    validText(content, 50_000) &&
+    validOptionalText(value.content, 50_000) &&
+    validOptionalText(value.instructionContent, 50_000) &&
+    validText(value.source, 500) &&
+    validOptionalText(value.publisher, 500) &&
+    (value.scope === undefined || value.scope === 'project') &&
+    validOptionalText(value.attribution, 500) &&
+    validOptionalText(value.actor, 200)
+}
+
+function validSkillEdit(value: unknown): boolean {
+  if (!hasOnlyKeys(value, ['content', 'instructionContent', 'actor'])) return false
+  const content = value.instructionContent ?? value.content
+  return validText(content, 50_000) &&
+    validOptionalText(value.content, 50_000) &&
+    validOptionalText(value.instructionContent, 50_000) &&
+    validOptionalText(value.actor, 200)
+}
+
+function validCapsuleSources(value: unknown): boolean {
+  if (!Array.isArray(value) || value.length > 100) return false
+  const selections = new Set<string>()
+  for (const selection of value) {
+    if (!hasExactKeys(selection, ['type', 'id']) ||
+      !['conversation', 'memory', 'skill'].includes(selection.type as string) ||
+      !validId(selection.id)) return false
+    const key = `${selection.type}:${selection.id}`
+    if (selections.has(key)) return false
+    selections.add(key)
+  }
+  return true
+}
+
+function validCapsuleNotes(value: unknown): boolean {
+  return value === undefined || (
+    Array.isArray(value) &&
+    value.length <= 100 &&
+    value.every((entry) => validText(entry, 500))
+  )
+}
+
+function validCapsuleDraft(value: unknown): boolean {
+  return hasOnlyKeys(value, ['name', 'sources', 'userText', 'omissions', 'truncations']) &&
+    hasRequiredKeys(value, ['name', 'sources']) &&
+    validText(value.name, 120) &&
+    validCapsuleSources(value.sources) &&
+    validOptionalText(value.userText, 100_000) &&
+    validCapsuleNotes(value.omissions) &&
+    validCapsuleNotes(value.truncations)
+}
+
+function validCapsuleEdit(value: unknown): boolean {
+  return hasOnlyKeys(value, ['userText', 'sources', 'omissions', 'truncations']) &&
+    validOptionalText(isRecord(value) ? value.userText : undefined, 100_000) &&
+    validCapsuleSourcesIfPresent(isRecord(value) ? value.sources : undefined) &&
+    validCapsuleNotes(isRecord(value) ? value.omissions : undefined) &&
+    validCapsuleNotes(isRecord(value) ? value.truncations : undefined)
+}
+
+function validCapsuleSourcesIfPresent(value: unknown): boolean {
+  return value === undefined || validCapsuleSources(value)
 }
 
 export class P2Ipc {
@@ -83,11 +182,17 @@ export class P2Ipc {
           return this.withProject(payload, ['projectId', 'query'], async (projectId) =>
             this.memory.search(projectId, payload.query as string))
         case 'p2:memory:create':
-          return this.withProject(payload, ['projectId', 'draft'], async (projectId) =>
-            this.memory.create(projectId, payload.draft))
+          return this.withProject(payload, ['projectId', 'draft'], async (projectId) => {
+            if (!validMemoryDraft(payload.draft)) throw new Error('Invalid memory draft')
+            return this.memory.create(projectId, payload.draft)
+          })
         case 'p2:memory:edit':
-          return this.withProject(payload, ['projectId', 'memoryId', 'edit'], async (projectId) =>
-            this.memory.edit(projectId, payload.memoryId as string, payload.edit))
+          return this.withProject(payload, ['projectId', 'memoryId', 'edit'], async (projectId) => {
+            if (!validId(payload.memoryId) || !validMemoryEdit(payload.edit)) {
+              throw new Error('Invalid memory edit')
+            }
+            return this.memory.edit(projectId, payload.memoryId, payload.edit)
+          })
         case 'p2:memory:delete':
           return this.withProject(payload, ['projectId', 'memoryId'], async (projectId) =>
             this.memory.delete(projectId, payload.memoryId as string))
@@ -98,11 +203,17 @@ export class P2Ipc {
           return this.withProject(payload, ['projectId'], async (projectId) =>
             this.skills.list(projectId))
         case 'p2:skills:create':
-          return this.withProject(payload, ['projectId', 'draft'], async (projectId) =>
-            this.skills.create(projectId, payload.draft))
+          return this.withProject(payload, ['projectId', 'draft'], async (projectId) => {
+            if (!validSkillDraft(payload.draft)) throw new Error('Invalid skill draft')
+            return this.skills.create(projectId, payload.draft)
+          })
         case 'p2:skills:update':
-          return this.withProject(payload, ['projectId', 'skillId', 'edit'], async (projectId) =>
-            this.skills.update(projectId, payload.skillId as string, payload.edit))
+          return this.withProject(payload, ['projectId', 'skillId', 'edit'], async (projectId) => {
+            if (!validId(payload.skillId) || !validSkillEdit(payload.edit)) {
+              throw new Error('Invalid skill edit')
+            }
+            return this.skills.update(projectId, payload.skillId, payload.edit)
+          })
         case 'p2:skills:delete':
           return this.withProject(payload, ['projectId', 'skillId'], async (projectId) =>
             this.skills.delete(projectId, payload.skillId as string))
@@ -119,11 +230,17 @@ export class P2Ipc {
           return this.withProject(payload, ['projectId'], async (projectId) =>
             this.skills.selected(projectId))
         case 'p2:capsule:create':
-          return this.withProject(payload, ['projectId', 'draft'], async (projectId) =>
-            this.capsules.create(projectId, payload.draft))
+          return this.withProject(payload, ['projectId', 'draft'], async (projectId) => {
+            if (!validCapsuleDraft(payload.draft)) throw new Error('Invalid capsule draft')
+            return this.capsules.create(projectId, payload.draft)
+          })
         case 'p2:capsule:edit':
-          return this.withProject(payload, ['projectId', 'capsuleId', 'edit'], async (projectId) =>
-            this.capsules.edit(projectId, payload.capsuleId as string, payload.edit))
+          return this.withProject(payload, ['projectId', 'capsuleId', 'edit'], async (projectId) => {
+            if (!validId(payload.capsuleId) || !validCapsuleEdit(payload.edit)) {
+              throw new Error('Invalid capsule edit')
+            }
+            return this.capsules.edit(projectId, payload.capsuleId, payload.edit)
+          })
         case 'p2:capsule:get':
           return this.withProject(payload, ['projectId', 'capsuleId', 'revision'], async (projectId) =>
             this.capsules.getRevision(projectId, payload.capsuleId as string, payload.revision as number))
@@ -196,7 +313,7 @@ export class P2Ipc {
     const allowed = new Set(['provider', 'source', 'sourceTimestamp', 'actor'])
     if (!Reflect.ownKeys(metadata).every((key) =>
       typeof key === 'string' && allowed.has(key) &&
-      (typeof metadata[key as string] === 'string')
+      validOptionalText(metadata[key as string], 1_000)
     )) return false
     return Reflect.ownKeys(metadata).length <= 4
   }

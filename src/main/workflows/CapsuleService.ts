@@ -46,9 +46,10 @@ export class CapsuleService {
 
   handoffRecords(
     projectId: string,
-    capsuleId: string
+    capsuleId: string,
+    revisionId: string
   ): Promise<CapsuleHandoffRecord[]> {
-    return this.database.capsuleHandoffRecords(projectId, capsuleId)
+    return this.database.capsuleHandoffRecords(projectId, capsuleId, revisionId)
   }
 
   deleteConversation(projectId: string, conversationId: string): Promise<void> {

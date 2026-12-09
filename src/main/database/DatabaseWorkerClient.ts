@@ -166,11 +166,13 @@ export class DatabaseWorkerClient {
 
   capsuleHandoffRecords(
     projectId: string,
-    capsuleId: string
+    capsuleId: string,
+    revisionId: string
   ): Promise<CapsuleHandoffRecord[]> {
     return this.request<CapsuleHandoffRecord[]>('capsuleHandoffRecords', {
       projectId,
-      capsuleId
+      capsuleId,
+      revisionId
     })
   }
 

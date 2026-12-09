@@ -76,20 +76,38 @@ describe('P2 explicit capsule handoff', () => {
     expect(exported.record.operation).toBe('export')
   })
 
-  it('creates no handoff audit record until copy or export is explicitly requested', async () => {
+  it('returns handoff records for the requested revision only', async () => {
     const client = new DatabaseWorkerClient(':memory:')
     clients.push(client)
     const projectId = await createProject(client, 'No automatic handoff')
     const capsules = new CapsuleService(client)
-    const created = await capsules.create(projectId, {
+    const firstRevision = await capsules.create(projectId, {
       name: 'Manual only',
       sources: [],
-      userText: 'Keep this on the local side until requested.'
+      userText: 'First snapshot.'
     })
-    await capsules.review(projectId, created.capsuleId, created.id)
+    await capsules.review(projectId, firstRevision.capsuleId, firstRevision.id)
+    expect(await capsules.handoffRecords(
+      projectId,
+      firstRevision.capsuleId,
+      firstRevision.id
+    )).toEqual([])
+    await capsules.handoff(projectId, firstRevision.capsuleId, firstRevision.id, 'copy')
+    const secondRevision = await capsules.edit(projectId, firstRevision.capsuleId, {
+      userText: 'Second snapshot.'
+    })
+    await capsules.review(projectId, secondRevision.capsuleId, secondRevision.id)
+    await capsules.handoff(projectId, secondRevision.capsuleId, secondRevision.id, 'export')
 
-    expect(await capsules.handoffRecords(projectId, created.capsuleId)).toEqual([])
-    await capsules.handoff(projectId, created.capsuleId, created.id, 'export')
-    expect(await capsules.handoffRecords(projectId, created.capsuleId)).toHaveLength(1)
+    expect(await capsules.handoffRecords(
+      projectId,
+      firstRevision.capsuleId,
+      firstRevision.id
+    )).toMatchObject([{ revisionId: firstRevision.id, operation: 'copy' }])
+    expect(await capsules.handoffRecords(
+      projectId,
+      secondRevision.capsuleId,
+      secondRevision.id
+    )).toMatchObject([{ revisionId: secondRevision.id, operation: 'export' }])
   })
 })
