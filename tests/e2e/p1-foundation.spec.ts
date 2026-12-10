@@ -21,7 +21,7 @@ test.describe('P1 foundation', () => {
 
     try {
       const page = await app.firstWindow()
-      await expect(page.getByRole('heading', { name: 'UltimumAI P2' })).toBeVisible()
+      await expect(page.getByRole('heading', { name: 'UltimumAI P3' })).toBeVisible()
       await expect(page.getByRole('heading', { name: 'Projects' })).toBeVisible()
       await expect(page.getByRole('heading', { name: 'Provider websites' })).toBeVisible()
       await expect.poll(() => page.evaluate(() => typeof window.uaw)).toBe('object')
@@ -84,8 +84,8 @@ test.describe('P1 foundation', () => {
 
     try {
       const page = await app.firstWindow()
-      await expect(page.getByRole('heading', { name: 'UltimumAI P2' })).toBeVisible()
-      await expect(page.getByRole('alert')).toContainText('Local database unavailable.')
+      await expect(page.getByRole('heading', { name: 'UltimumAI P3' })).toBeVisible()
+      await expect(page.getByRole('alert').filter({ hasText: 'Local database unavailable.' })).toBeVisible()
 
       const result = await page.evaluate(() =>
         window.uaw.projects.create('Denied by database failure')

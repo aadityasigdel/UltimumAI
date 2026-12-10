@@ -2,7 +2,7 @@
 
 UltimumAI (UAW) is a proposed local-first desktop workspace for organizing AI-provider conversations, reusable context, project memory, skills, and locally authorized tools around the provider websites people already use.
 
-> **Project status:** P1 is implemented and smoke-verified on Windows x64. P2 local workflows are partially implemented and tested, with MCP launch/status blocked until compatibility and OS-isolation evidence exists. The verified slice covers the Electron shell, project create/open/archive, manual open/close controls for isolated provider views, local conversation import, memory CRUD, project-skill selection, reviewed capsule copy/export, and database failure reporting. Provider views use fixed allowlisted entry URLs and sit beside the local workspace. The UI does not submit prompts, scrape, extract conversations, insert results, run executable skills/plugins, or automate providers. Remote MCP is disabled. This is not a packaged or released application, and it does not imply support for capabilities outside that slice.
+> **Project status:** P1 is implemented and smoke-verified on Windows x64. P2 local workflows are partially implemented and tested, with MCP launch/status blocked until compatibility and OS-isolation evidence exists. P3-001 evidence-gate workflows are implemented and unit/E2E tested, while P3-002 approval integration remains deferred. The verified slice covers the Electron shell, project create/open/archive, manual open/close controls for isolated provider views, local conversation import, memory CRUD, project-skill selection, reviewed capsule copy/export, database failure reporting, and a local evidence registry. Provider views use fixed allowlisted entry URLs and sit beside the local workspace. The UI does not submit prompts, scrape, extract conversations, insert results, run executable skills/plugins, or automate providers. Remote MCP is disabled. This is not a packaged or released application, and it does not imply support for capabilities outside that slice.
 
 ## Product direction
 
@@ -77,4 +77,4 @@ No application security contact, response SLA, or private disclosure process is 
 
 ## Current status
 
-Task 5 verifies P1 and the P2 local-workflow smoke slice on Windows x64. The broader Phase 0 documentation foundation remains in progress; P1 is not packaged or released, P2 is partial, MCP is blocked, and P3–P10 remain unstarted. See the [phase tracker](docs/implementation/PHASE_TRACKER.md) for the recorded scope.
+The implementation verifies P1, the partial P2 local-workflow slice, and P3-001 provider evidence gates on Windows x64. P1 is not packaged or released, P2 is partial, MCP is blocked, P3-002 is deferred, P4 is not started, and P5-P10 remain roadmap-level work only. See the [phase tracker](docs/implementation/PHASE_TRACKER.md) for the recorded scope.

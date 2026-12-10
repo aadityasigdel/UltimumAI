@@ -7,6 +7,6 @@ describe('P2 renderer smoke', () => {
   it('renders the product name in the application view', () => {
     const markup = renderToStaticMarkup(createElement(App))
 
-    expect(markup).toContain('UltimumAI P2')
+    expect(markup).toContain('UltimumAI P3')
   })
 })
