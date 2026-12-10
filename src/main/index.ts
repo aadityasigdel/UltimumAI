@@ -112,8 +112,10 @@ function createMainWindow(projectService: ProjectService): void {
       )
     : null
   const electronVersion = process.versions.electron
+  const applicationVersion =
+    typeof app.getVersion === 'function' ? app.getVersion() : ''
   const p3 = databaseWorker &&
-    app.getVersion() &&
+    applicationVersion &&
     process.platform &&
     release() &&
     process.arch &&
@@ -121,7 +123,7 @@ function createMainWindow(projectService: ProjectService): void {
     ? new P3Ipc(
         new ProviderEvidenceService(databaseWorker),
         {
-          applicationVersion: app.getVersion(),
+          applicationVersion,
           platform: process.platform,
           osVersion: release(),
           architecture: process.arch,

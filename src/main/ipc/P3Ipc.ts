@@ -41,6 +41,14 @@ function hasExactKeys(value: unknown, keys: readonly string[]): value is Record<
     sortedActual.every((key, index) => key === sortedExpected[index])
 }
 
+function hasOnlyKeys(value: unknown, keys: readonly string[]): value is Record<string, unknown> {
+  if (!isRecord(value)) return false
+  const allowed = new Set(keys)
+  return Reflect.ownKeys(value).every((key) =>
+    typeof key === 'string' && allowed.has(key)
+  )
+}
+
 function text(value: unknown, max: number, required = true): value is string {
   return typeof value === 'string' &&
     (!required || value.trim().length > 0) &&
@@ -66,14 +74,17 @@ function validReference(value: unknown): boolean {
 }
 
 function validPermissionDraft(value: unknown): value is ProviderPermissionDraft {
-  if (!hasExactKeys(value, [
+  if (!hasOnlyKeys(value, [
     'providerId','capabilityId','jurisdiction','accountScope','serviceScope','featureScope',
     'status','sourceTitle','sourceReference','sourceVersion','effectiveDate','reviewer',
     'reviewedAt','restrictions','nextReview'
-  ]) && !hasExactKeys(value, [
+  ])) return false
+  for (const key of [
     'providerId','capabilityId','jurisdiction','accountScope','serviceScope','featureScope',
     'status','reviewer','reviewedAt','restrictions'
-  ])) return false
+  ]) {
+    if (!Object.prototype.hasOwnProperty.call(value, key)) return false
+  }
   if (!isSupportedProviderId(value.providerId) ||
       !capabilityIds.includes(value.capabilityId as ProviderCapabilityId) ||
       !permissionStatuses.has(value.status as string)) return false
