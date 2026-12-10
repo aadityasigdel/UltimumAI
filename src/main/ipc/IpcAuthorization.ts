@@ -11,6 +11,7 @@ import type {
 } from '../../preload/contracts'
 import { isSupportedProviderId } from '../providers/ProviderPartition'
 import type { P2Ipc } from './P2Ipc'
+import type { P3Ipc } from './P3Ipc'
 
 type Frame = { readonly url: string }
 
@@ -108,7 +109,8 @@ export class IpcAuthorization {
     private readonly trustedContents: RendererContents,
     private readonly isTrustedFrameUrl: (url: string) => boolean,
     private readonly providers: ProviderControls,
-    private readonly p2: P2Ipc | null = null
+    private readonly p2: P2Ipc | null = null,
+    private readonly p3: P3Ipc | null = null
   ) {}
 
   handle(
@@ -119,6 +121,8 @@ export class IpcAuthorization {
     AppHealth | ProjectResult | ProjectListResult | ProviderOperationResult | ReturnType<typeof failure>
   > {
     if (!this.isTrustedSender(event)) return Promise.resolve(DENIED)
+    if (channel.startsWith('p3:')) return this.p3?.handle(channel, event, ...args) ??
+      Promise.resolve(DENIED)
     if (channel.startsWith('p2:')) return this.p2?.handle(channel, event, ...args) ??
       Promise.resolve(DENIED)
     if (PROVIDER_CHANNELS.has(channel)) return this.handleRequest(channel, event, args)

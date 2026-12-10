@@ -18,6 +18,18 @@ import type {
   SkillEdit,
   SkillVersion
 } from '../main/workflows/SkillRepository'
+import type {
+  ProviderCapabilityDraft,
+  ProviderCapabilityEvidence,
+  ProviderEvidenceSnapshot,
+  ProviderPermissionDraft,
+  ProviderPermissionRecord,
+  ProviderPermissionReview
+} from '../main/workflows/ProviderEvidenceRepository'
+import type {
+  ProviderCapabilityState,
+  ProviderRuntimeTarget
+} from '../main/workflows/ProviderCapabilityPolicy'
 
 export type ProjectMetadata = {
   id: string
@@ -55,6 +67,22 @@ export type P2Result<T = unknown> =
   | { ok: true; value: T }
   | { ok: false; error: { code: 'P2_DENIED' } }
 
+export type P3Result<T = unknown> =
+  | { ok: true; value: T }
+  | { ok: false; error: { code: 'P3_DENIED' | 'P3_UNAVAILABLE' } }
+
+export interface P3Api {
+  listStates(): Promise<P3Result<{
+    runtime: ProviderRuntimeTarget
+    states: ProviderCapabilityState[]
+    evidence: ProviderEvidenceSnapshot
+  }>>
+  recordPermission(
+    draft: ProviderPermissionDraft
+  ): Promise<P3Result<{ record: ProviderPermissionRecord; review: ProviderPermissionReview }>>
+  recordCapability(draft: ProviderCapabilityDraft): Promise<P3Result<ProviderCapabilityEvidence>>
+}
+
 export type ImportMetadata = {
   provider?: string
   source?: string
@@ -90,6 +118,7 @@ export interface P2Api {
 export interface UawApi {
   health(): Promise<AppHealth>
   p2: P2Api
+  p3: P3Api
   providers: {
     open(provider: ProviderId): Promise<ProviderOpenResult>
     close(provider: ProviderId): Promise<ProviderCloseResult>
