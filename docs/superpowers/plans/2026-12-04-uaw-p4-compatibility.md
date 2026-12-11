@@ -17,7 +17,9 @@
 - MCP remains blocked and P3-002 remains deferred.
 - P5-P10 remain roadmap-level work only.
 - No provider submission, scraping, extraction, result insertion, executable plugin, or side-effect tool is implemented.
-- Backups must exclude provider partitions, cookies, tokens, credentials, and session data.
+- Portable backups exclude provider partitions, cookies, tokens, structured credentials, provider evidence, MCP configuration/execution state, and session data; they warn that arbitrary user-authored text is not heuristically scrubbed.
+- Migration-recovery snapshots are private local SQLite online backups, separate from user-portable backups.
+- Renderer IPC never accepts arbitrary filesystem paths; main-process native dialogs select backup/restore paths.
 - Restore must validate exact format, versions, ownership, and scope before changing state.
 - Migration failure must preserve existing data and surface recovery guidance.
 - Code signing and publishing are deferred until credentials and release approval exist.
@@ -25,7 +27,7 @@
 ## Review Focus
 
 1. Interrupted migration or startup must preserve data and offer recovery, not reset silently. Pin in Task 2.
-2. Restore of malformed, unknown-version, project-mismatched, or secret-bearing data must deny safely. Pin in Tasks 2-3.
+2. Restore of malformed, unknown-version, project-mismatched, or structured provider/session/credential data must deny safely. Pin in Tasks 2-3.
 3. Backup restore must not include provider session storage or credential fields. Pin in Task 3.
 4. Packaging native modules and worker entrypoints must be present and launchable in a recorded Windows environment. Pin in Tasks 4-5.
 5. Keyboard, semantics, text scaling, and reduced motion must work without pointer-only actions. Pin in Task 5.
@@ -75,25 +77,25 @@ git commit -m "docs(p4): define compatibility and recovery plan" -m "Co-authored
 - Consumes: existing database migrations and worker client.
 - Produces:
   - `BackupFormat = 'uaw-backup-v1'`
-  - `BackupSnapshot = { format: 'uaw-backup-v1'; applicationVersion: string; migrationVersions: number[]; createdAt: string; databaseFileSha256: string }`
+  - `BackupSnapshot = { format: 'uaw-backup-v1'; applicationVersion: string; migrationVersions: number[]; createdAt: string; payloadSha256: string }`
   - `BackupRecoveryService.createBackup(destination: string): Promise<BackupSnapshot>`
   - `BackupRecoveryService.restoreBackup(source: string): Promise<{ restoredMigrationVersions: number[] }>`
   - `BackupRecoveryService.health(): { status: 'ok' | 'recovery_required'; message: string }`
 
 - [ ] **Step 1: Write failing recovery tests**
 
-Add tests for migration failure preserving data, unknown migration ordering, malformed snapshot metadata, unsupported format/version, and missing checksum. Assert no delete/reset operation runs on startup failure.
+Add tests for migration failure preserving data, unknown migration ordering, malformed metadata, unsupported format/application/migration versions, checksum mismatch, unknown fields, and excluded provider/MCP/credential tables. Assert no delete/reset operation runs on startup failure.
 
 Run: `npm test -- --run tests/backupRecovery.test.ts tests/sqliteCompatibility.test.ts`
 Expected: FAIL because backup/recovery types and service do not exist.
 
-- [ ] **Step 2: Implement migration preflight and snapshot metadata**
+- [ ] **Step 2: Implement WAL-safe migration preflight**
 
-Before migration, copy the database state to a deterministic recovery snapshot and record format, app version, migration versions, created timestamp, and database SHA-256. Apply migrations transactionally where supported.
+Before migration, create a private recovery snapshot with the SQLite online backup API, including WAL state. If snapshot creation fails, abort migration and expose a recovery-required health state. Keep transactional migration behavior.
 
-- [ ] **Step 3: Implement fail-closed restore validation**
+- [ ] **Step 3: Implement an allowlisted portable backup format**
 
-Restore only exact `uaw-backup-v1`, matching supported migration range, exact checksum, and no provider/session/credential fields. Reject unknown top-level or nested fields.
+Serialize only the documented project-data allowlist; exclude provider evidence, MCP configuration/execution, session state, and structured credential fields. Hash the portable payload. Restore only exact `uaw-backup-v1`, supported app/migration versions, valid project ownership/relationships, exact checksum and schema, and reject unknown fields. Apply restore atomically; preserve current data on any failure.
 
 - [ ] **Step 4: Run focused recovery tests**
 
@@ -123,24 +125,24 @@ git commit -m "feat(p4): add migration recovery and backup service" -m "Co-autho
 **Interfaces:**
 - Produces:
   - `P4Api.previewBackup(): Promise<P4Result<BackupPreview>>`
-  - `P4Api.createBackup(destination: string): Promise<P4Result<BackupSnapshot>>`
-  - `P4Api.restoreBackup(source: string): Promise<P4Result<{ restoredMigrationVersions: number[] }>>`
+  - `P4Api.createBackup(): Promise<P4Result<BackupSnapshot>>`
+  - `P4Api.restoreBackup(): Promise<P4Result<{ restoredMigrationVersions: number[] }>>`
   - `P4Api.health(): Promise<P4Result<{ status: 'ok' | 'recovery_required'; message: string }>>`
 
 - [ ] **Step 1: Write failing P4 IPC/UI tests**
 
-Add tests for trusted sender/subframe denial, exact payload rejection, secret-bearing backup denial, database unavailable state, preview-only recovery UI, and inaccessible provider/session fields.
+Add tests for trusted sender/subframe denial, exact payload rejection, provider/session/MCP/credential-field exclusion, database unavailable state, preview-only recovery UI, and inaccessible provider/session fields.
 
 Run: `npm test -- --run tests/p4Ipc.test.ts`
 Expected: FAIL because P4 IPC/API surface does not exist.
 
 - [ ] **Step 2: Implement narrow P4 IPC**
 
-Implement only `p4:backup:preview`, `p4:backup:create`, `p4:backup:restore`, and `p4:recovery:health`. All calls validate the trusted main frame and exact payload shape.
+Implement only `p4:backup:preview`, `p4:backup:create`, `p4:backup:restore`, and `p4:recovery:health`. All calls validate the trusted main frame and exact payload shape. Use main-process native dialogs for paths; no renderer-controlled path reaches the service.
 
 - [ ] **Step 3: Implement recovery workspace**
 
-Add preview/create/restore controls, explicit loading/error/empty states, accessible announcements, and no provider-session access. Rendering must use inert file paths and never fetch arbitrary URLs.
+Add preview/create/restore controls, explicit loading/error/empty states, accessible announcements, and no provider-session access. Preview only safe data categories/counts and warns that arbitrary user-authored text is not heuristically scrubbed. Require explicit confirmation before writing or replacing data.
 
 - [ ] **Step 4: Run focused IPC and E2E tests**
 
@@ -154,7 +156,7 @@ git add -- src\main\ipc\P4Ipc.ts src\main\ipc\IpcAuthorization.ts src\main\index
 git commit -m "feat(p4): add trusted recovery workspace" -m "Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>"
 ```
 
-### Task 4: Add signed/unsigned Windows packaging configuration
+### Task 4: Prototype and verify Windows packaging
 
 **Files:**
 - Modify: `package.json`
@@ -163,10 +165,12 @@ git commit -m "feat(p4): add trusted recovery workspace" -m "Co-authored-by: Cop
 - Modify: `electron.vite.config.ts`
 - Create: `scripts/verify-windows-package.cjs`
 - Modify: `README.md`
+- Modify: `docs/decisions/ADR/ADR-014-packaging.md`
+- Create: `tests/packageConfig.test.ts`
 
 **Interfaces:**
 - Consumes: existing Electron/Vite build and better-sqlite3 native module.
-- Produces:
+- Produces, only if prototype evidence supports the candidate:
   - `npm run package:win` script
   - `npm run verify:win-package` script
   - Windows NSIS x64 artifact and package manifest in `dist/`
@@ -178,18 +182,18 @@ Add a test that runs after build and asserts package config names x64 NSIS, excl
 Run: `npm test -- --run tests/packageConfig.test.ts`
 Expected: FAIL because package config/scripts do not exist.
 
-- [ ] **Step 2: Approve and add the packaging dependency**
+- [ ] **Step 2: Prototype a packaging candidate before deciding**
 
-Add the smallest maintained Electron packaging tool approved for this P4 design. Run manifest install only after this manifest change.
+Evaluate electron-builder as a candidate under ADR-014. Add it as a development dependency only for the prototype, then record install/launch, runtime, security, native-module, worker and update/rollback evidence. Keep the decision provisional if any required evidence is missing.
 
-- [ ] **Step 3: Configure Windows x64 package**
+- [ ] **Step 3: Select and configure only a verified candidate**
 
-Add electron-builder x64 NSIS configuration, app ID/name/version, and no signing credentials. Keep package creation unsigned unless a separate signing certificate is supplied.
+After the candidate prototype passes, record the decision in ADR-014 and add a repeatable unsigned Windows x64 package configuration with app ID/name/version and no signing credentials. If the evidence does not support selection, stop at the documented prototype and leave packaging unresolved.
 
 - [ ] **Step 4: Verify package layout**
 
 Run: `npm run build && npm run package:win && npm run verify:win-package`
-Expected: PASS; package contains app, worker, native SQLite module, and no provider session data.
+Expected: PASS for evidence actually available; report installer launch, signing, update, rollback, or Windows-environment checks as unverified when they cannot be run.
 
 - [ ] **Step 5: Commit**
 
