@@ -18,9 +18,10 @@
 - P5-P10 remain roadmap-level work only.
 - No provider submission, scraping, extraction, result insertion, executable plugin, or side-effect tool is implemented.
 - Portable backups exclude provider partitions, cookies, tokens, structured credentials, provider evidence, MCP configuration/execution state, and session data; they warn that arbitrary user-authored text is not heuristically scrubbed.
-- Migration-recovery snapshots are private local SQLite online backups, separate from user-portable backups.
+- Task 2's SHA-256 covers only the portable payload and is not archive authenticity; preview returns counts only and exposes an explicit no-heuristic-scrubbing warning.
+- Migration recovery uses a private SQLite-native staging snapshot that includes committed WAL state; migrations are applied to the staged copy and promoted only after all checks pass.
 - Renderer IPC never accepts arbitrary filesystem paths; main-process native dialogs select backup/restore paths.
-- Restore must validate exact format, versions, ownership, and scope before changing state.
+- Restore must validate exact format, versions, ownership, and scope before importing project data.
 - Migration failure must preserve existing data and surface recovery guidance.
 - Code signing and publishing are deferred until credentials and release approval exist.
 
@@ -72,30 +73,36 @@ git commit -m "docs(p4): define compatibility and recovery plan" -m "Co-authored
 - Create: `src/main/workflows/BackupRecoveryService.ts`
 - Create: `tests/backupRecovery.test.ts`
 - Modify: `tests/sqliteCompatibility.test.ts`
+- Modify: `docs/superpowers/specs/2026-12-04-uaw-p4-compatibility-design.md`
+- Modify: `docs/superpowers/plans/2026-12-04-uaw-p4-compatibility.md`
 
 **Interfaces:**
 - Consumes: existing database migrations and worker client.
 - Produces:
   - `BackupFormat = 'uaw-backup-v1'`
+  - `BackupPreview = { projectCount: number; conversationCount: number; messageCount: number; memoryItemCount: number; capsuleCount: number; skillCount: number }`
   - `BackupSnapshot = { format: 'uaw-backup-v1'; applicationVersion: string; migrationVersions: number[]; createdAt: string; payloadSha256: string }`
+  - `BackupRecoveryService.preview(): Promise<BackupPreview>`
   - `BackupRecoveryService.createBackup(destination: string): Promise<BackupSnapshot>`
-  - `BackupRecoveryService.restoreBackup(source: string): Promise<{ restoredMigrationVersions: number[] }>`
+  - `BackupRecoveryService.restoreBackup(source: string): Promise<{ importedProjectCount: number; restoredMigrationVersions: number[] }>`
   - `BackupRecoveryService.health(): { status: 'ok' | 'recovery_required'; message: string }`
 
 - [ ] **Step 1: Write failing recovery tests**
 
-Add tests for migration failure preserving data, unknown migration ordering, malformed metadata, unsupported format/application/migration versions, checksum mismatch, unknown fields, and excluded provider/MCP/credential tables. Assert no delete/reset operation runs on startup failure.
+Add tests for migration failure preserving data in the original database, unknown migration ordering, malformed metadata, unsupported format/application/migration versions, checksum mismatch, unknown fields, excluded provider/MCP/credential tables, and all-or-nothing rejection on project/record ID conflicts.
 
 Run: `npm test -- --run tests/backupRecovery.test.ts tests/sqliteCompatibility.test.ts`
 Expected: FAIL because backup/recovery types and service do not exist.
 
 - [ ] **Step 2: Implement WAL-safe migration preflight**
 
-Before migration, create a private recovery snapshot with the SQLite online backup API, including WAL state. If snapshot creation fails, abort migration and expose a recovery-required health state. Keep transactional migration behavior.
+Create the staging snapshot with parameterized SQLite `VACUUM INTO ?`, which captures committed WAL state without copying the live database file. Apply migrations and integrity/foreign-key checks only to the staged copy; close it and atomically promote it after all checks pass. On snapshot/migration failure, preserve the original database unchanged and expose a recovery-required health state.
 
 - [ ] **Step 3: Implement an allowlisted portable backup format**
 
-Serialize only the documented project-data allowlist; exclude provider evidence, MCP configuration/execution, session state, and structured credential fields. Hash the portable payload. Restore only exact `uaw-backup-v1`, supported app/migration versions, valid project ownership/relationships, exact checksum and schema, and reject unknown fields. Apply restore atomically; preserve current data on any failure.
+Serialize only these tables: `projects`, `conversations`, `messages`, `memory_items`, `memory_versions`, `context_capsules`, `context_capsule_revisions`, `context_capsule_sources`, `context_capsule_revision_details`, `context_capsule_source_snapshots`, `capsule_handoff_records`, `skills`, `skill_versions`, `skill_metadata`, `skill_selections`, and `audit_events`. Rebuild derived FTS tables; exclude provider evidence, MCP configuration/execution, session state, and structured credential fields. Hash the portable payload. Restore only exact `uaw-backup-v1`, supported app/migration versions, valid project ownership/relationships, exact checksum and schema, and reject unknown fields. Import as new projects without overwriting existing data; reject the whole archive on any ID conflict and apply accepted restores atomically.
+
+The preview returns the six defined counts only. Surface the explicit user-content warning separately, and describe the payload SHA-256 as integrity checking only, not authenticity.
 
 - [ ] **Step 4: Run focused recovery tests**
 
@@ -105,7 +112,7 @@ Expected: PASS; prior data remains readable after failed migration and malformed
 - [ ] **Step 5: Commit**
 
 ```powershell
-git add -- src\main\database\DatabaseEngine.mjs src\main\database\DatabaseEngine.d.mts src\main\database\DatabaseWorker.mjs src\main\database\DatabaseWorkerClient.ts src\main\workflows\BackupRecoveryService.ts tests\backupRecovery.test.ts tests\sqliteCompatibility.test.ts
+git add -- src\main\database\DatabaseEngine.mjs src\main\database\DatabaseEngine.d.mts src\main\database\DatabaseWorker.mjs src\main\database\DatabaseWorkerClient.ts src\main\workflows\BackupRecoveryService.ts tests\backupRecovery.test.ts tests\sqliteCompatibility.test.ts docs\superpowers\specs\2026-12-04-uaw-p4-compatibility-design.md docs\superpowers\plans\2026-12-04-uaw-p4-compatibility.md
 git commit -m "feat(p4): add migration recovery and backup service" -m "Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>"
 ```
 
@@ -126,7 +133,7 @@ git commit -m "feat(p4): add migration recovery and backup service" -m "Co-autho
 - Produces:
   - `P4Api.previewBackup(): Promise<P4Result<BackupPreview>>`
   - `P4Api.createBackup(): Promise<P4Result<BackupSnapshot>>`
-  - `P4Api.restoreBackup(): Promise<P4Result<{ restoredMigrationVersions: number[] }>>`
+  - `P4Api.restoreBackup(): Promise<P4Result<{ importedProjectCount: number; restoredMigrationVersions: number[] }>>`
   - `P4Api.health(): Promise<P4Result<{ status: 'ok' | 'recovery_required'; message: string }>>`
 
 - [ ] **Step 1: Write failing P4 IPC/UI tests**
@@ -142,7 +149,7 @@ Implement only `p4:backup:preview`, `p4:backup:create`, `p4:backup:restore`, and
 
 - [ ] **Step 3: Implement recovery workspace**
 
-Add preview/create/restore controls, explicit loading/error/empty states, accessible announcements, and no provider-session access. Preview only safe data categories/counts and warns that arbitrary user-authored text is not heuristically scrubbed. Require explicit confirmation before writing or replacing data.
+Add preview/create/restore controls, explicit loading/error/empty states, accessible announcements, and no provider-session access. Preview only safe data categories/counts and warns that arbitrary user-authored text is not heuristically scrubbed. Require explicit confirmation before importing new projects; never overwrite existing projects.
 
 - [ ] **Step 4: Run focused IPC and E2E tests**
 

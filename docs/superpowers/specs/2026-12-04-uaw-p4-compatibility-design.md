@@ -28,9 +28,9 @@ Complete P4 only: make the existing Windows 11 x64 application distributable, re
 
 - Actual provider websites remain manual interfaces.
 - Existing provider, project, evidence, IPC, and MCP trust boundaries remain unchanged.
-- Portable backups exclude provider permission/capability evidence, MCP configuration/execution state, provider sessions, and structured credential fields. They preserve user-authored project data; the preview must warn that arbitrary text is not automatically scrubbed for secrets and require explicit confirmation.
+- Portable backups include only `projects`, `conversations`, `messages`, `memory_items`, `memory_versions`, `context_capsules`, `context_capsule_revisions`, `context_capsule_sources`, `context_capsule_revision_details`, `context_capsule_source_snapshots`, `capsule_handoff_records`, `skills`, `skill_versions`, `skill_metadata`, `skill_selections`, and `audit_events`. They exclude derived FTS tables, provider permission/capability evidence, MCP configuration/execution state, provider sessions, and structured credential fields. They preserve user-authored project data; the preview must warn that arbitrary text is not automatically scrubbed for secrets and require explicit confirmation.
 - Migration failure must not delete or reset user data silently.
-- Restore must validate format, version, scope, and destination before replacing state.
+- Restore must validate format, version, scope, and destination before importing project data.
 - Dependency changes require manifest approval and are limited to a maintainable packaging tool.
 - All release claims remain provisional until evidence from the actual Windows environment is recorded.
 
@@ -48,7 +48,7 @@ Signing is a release artifact, not a success-shaped default. The P4 implementati
 
 ## Backup and migration recovery
 
-Before applying a database migration, create a private local recovery snapshot using SQLite's online backup API so WAL state is included. Include migration identity and checksum status. Apply migrations transactionally where supported. This internal snapshot is distinct from a user-portable backup.
+Before applying a database migration, create a private staging snapshot with parameterized SQLite `VACUUM INTO ?`, which captures committed WAL state without copying the live database file. Apply migrations and integrity/foreign-key checks to the staging database, close it, and atomically promote it only after they succeed. On failure, leave the original database unchanged and surface recovery guidance. This internal snapshot is distinct from a user-portable backup.
 
 If startup detects a database or migration failure:
 
@@ -61,11 +61,13 @@ A portable backup action previews included application data and excludes provide
 
 - exact top-level and nested schema,
 - supported format/application/migration versions,
-- validated project/evidence ownership,
+- validated project ownership and record relationships,
 - no provider/session/MCP/credential fields,
 - valid destination and no partial writes.
 
-Unknown or malformed data is denied and preserved for recovery review.
+Restore imports projects into the current local profile without overwriting existing projects. Reject the entire archive before writing if project ownership/relationships are invalid or any imported identifier conflicts with existing data. Insert all accepted records transactionally. Unknown or malformed data is denied and preserved for recovery review.
+
+Task 2's portable payload digest is SHA-256 integrity checking only, not a signature or proof of authenticity. Its preview returns counts only; a separately exported warning string must state that user-authored text is not heuristically scrubbed for secrets. The private migration snapshot is not the portable archive and is never offered as a user backup.
 
 ## Accessibility
 
