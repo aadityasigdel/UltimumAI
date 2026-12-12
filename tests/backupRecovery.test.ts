@@ -17,6 +17,7 @@ import { DatabaseWorkerClient } from '../src/main/database/DatabaseWorkerClient'
 import { ProjectRepository } from '../src/main/projects/ProjectRepository'
 import {
   BACKUP_CONTENT_WARNING,
+  BackupArchiveRejectedError,
   BackupRecoveryService
 } from '../src/main/workflows/BackupRecoveryService'
 
@@ -494,7 +495,9 @@ describe('migration recovery and portable backups', () => {
     writeFileSync(path, '{not json')
     const target = new DatabaseClient(':memory:')
     target.open()
-    await expect(createService(target).restoreBackup(path)).rejects.toThrow()
+    await expect(createService(target).restoreBackup(path)).rejects.toBeInstanceOf(
+      BackupArchiveRejectedError
+    )
     expect(new ProjectRepository(target).list()).toHaveLength(0)
     target.close()
   })

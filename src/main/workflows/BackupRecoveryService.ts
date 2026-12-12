@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto'
 import { link, open, unlink, writeFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
+import { DatabaseUnavailableError } from '../database/errors.mjs'
 import {
   PORTABLE_BACKUP_TABLES,
   type DatabaseHealth,
@@ -27,6 +28,13 @@ export type BackupSnapshot = {
 }
 
 export type RecoveryHealth = DatabaseHealth
+
+export class BackupArchiveRejectedError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'BackupArchiveRejectedError'
+  }
+}
 
 export type PreparedBackupRestore = {
   preview: BackupPreview
@@ -123,17 +131,31 @@ export class BackupRecoveryService {
     try {
       archive = JSON.parse(text)
     } catch {
-      throw new Error('The selected backup is not valid JSON.')
+      throw new BackupArchiveRejectedError('The selected backup is not valid JSON.')
     }
 
-    const { payload, migrationVersions } = await this.validateArchive(archive)
-    if (await this.database.portableHasIdentifierConflicts(payload)) {
-      throw new Error('The backup contains identifiers that already exist in this profile.')
-    }
-    return {
-      preview: this.previewPayload(payload),
-      migrationVersions,
-      payload
+    try {
+      const { payload, migrationVersions } = await this.validateArchive(archive)
+      if (await this.database.portableHasIdentifierConflicts(payload)) {
+        throw new BackupArchiveRejectedError(
+          'The backup contains identifiers that already exist in this profile.'
+        )
+      }
+      return {
+        preview: this.previewPayload(payload),
+        migrationVersions,
+        payload
+      }
+    } catch (error) {
+      if (
+        error instanceof DatabaseUnavailableError ||
+        error instanceof BackupArchiveRejectedError
+      ) {
+        throw error
+      }
+      throw new BackupArchiveRejectedError(
+        error instanceof Error ? error.message : 'The backup archive is invalid.'
+      )
     }
   }
 
@@ -398,7 +420,7 @@ export class BackupRecoveryService {
     const file = await open(source, 'r')
     try {
       if ((await file.stat()).size > MAX_BACKUP_ARCHIVE_BYTES) {
-        throw new Error('The backup archive exceeds the 50 MiB limit.')
+        throw new BackupArchiveRejectedError('The backup archive exceeds the 50 MiB limit.')
       }
 
       const chunks: Buffer[] = []
@@ -410,7 +432,7 @@ export class BackupRecoveryService {
         if (bytesRead === 0) break
         totalBytes += bytesRead
         if (totalBytes > MAX_BACKUP_ARCHIVE_BYTES) {
-          throw new Error('The backup archive exceeds the 50 MiB limit.')
+          throw new BackupArchiveRejectedError('The backup archive exceeds the 50 MiB limit.')
         }
         chunks.push(buffer.subarray(0, bytesRead))
       }
