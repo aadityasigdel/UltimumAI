@@ -67,7 +67,7 @@ A portable backup action previews included application data and excludes provide
 
 Restore imports projects into the current local profile without overwriting existing projects. Reject the entire archive before writing if project ownership/relationships are invalid or any imported identifier conflicts with existing data. Insert all accepted records transactionally. Unknown or malformed data is denied and preserved for recovery review.
 
-Task 2's portable payload digest is SHA-256 integrity checking only, not a signature or proof of authenticity. Its preview returns counts only; a separately exported warning string must state that user-authored text is not heuristically scrubbed for secrets. The private migration snapshot is not the portable archive and is never offered as a user backup.
+Task 2 rejects portable archives larger than `50 * 1024 * 1024` bytes before reading/parsing them and rejects payloads with more than `100000` aggregate rows before relationship validation or import. Relationship checks use one-time project/record indexes rather than repeated full-array scans. The payload digest is SHA-256 integrity checking only, not a signature or proof of authenticity. Preview returns counts only; a separately exported warning string must state that user-authored text is not heuristically scrubbed for secrets. The private migration snapshot is not the portable archive and is never offered as a user backup.
 
 ## Accessibility
 

@@ -19,6 +19,7 @@
 - No provider submission, scraping, extraction, result insertion, executable plugin, or side-effect tool is implemented.
 - Portable backups exclude provider partitions, cookies, tokens, structured credentials, provider evidence, MCP configuration/execution state, and session data; they warn that arbitrary user-authored text is not heuristically scrubbed.
 - Task 2's SHA-256 covers only the portable payload and is not archive authenticity; preview returns counts only and exposes an explicit no-heuristic-scrubbing warning.
+- Restore rejects archives above `50 * 1024 * 1024` bytes before reading/parsing, caps the aggregate allowlisted payload at `100000` rows before relationship validation/import, and uses one-pass project/record indexes for relation checks.
 - Migration recovery uses a private SQLite-native staging snapshot that includes committed WAL state; migrations are applied to the staged copy and promoted only after all checks pass.
 - Renderer IPC never accepts arbitrary filesystem paths; main-process native dialogs select backup/restore paths.
 - Restore must validate exact format, versions, ownership, and scope before importing project data.
@@ -103,6 +104,8 @@ Create the staging snapshot with parameterized SQLite `VACUUM INTO ?`, which cap
 Serialize only these tables: `projects`, `conversations`, `messages`, `memory_items`, `memory_versions`, `context_capsules`, `context_capsule_revisions`, `context_capsule_sources`, `context_capsule_revision_details`, `context_capsule_source_snapshots`, `capsule_handoff_records`, `skills`, `skill_versions`, `skill_metadata`, `skill_selections`, and `audit_events`. Rebuild derived FTS tables; exclude provider evidence, MCP configuration/execution, session state, and structured credential fields. Hash the portable payload. Restore only exact `uaw-backup-v1`, supported app/migration versions, valid project ownership/relationships, exact checksum and schema, and reject unknown fields. Import as new projects without overwriting existing data; reject the whole archive on any ID conflict and apply accepted restores atomically.
 
 The preview returns the six defined counts only. Surface the explicit user-content warning separately, and describe the payload SHA-256 as integrity checking only, not authenticity.
+
+Before parsing, bound the selected archive to `50 * 1024 * 1024` bytes (including a bounded read for file-size races). Before relational validation, sum rows across all allowlisted tables and reject totals above `100000`. Build project and record identifier indexes once and use indexed membership/lookups for ownership, version, revision, and source relationships.
 
 - [ ] **Step 4: Run focused recovery tests**
 

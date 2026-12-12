@@ -1,5 +1,13 @@
 import { createHash } from 'node:crypto'
-import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
+import {
+  closeSync,
+  existsSync,
+  ftruncateSync,
+  openSync,
+  readFileSync,
+  unlinkSync,
+  writeFileSync
+} from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -296,6 +304,154 @@ describe('migration recovery and portable backups', () => {
     ).rejects.toThrow()
     client.close()
   })
+
+  it('rejects restore archives larger than 50 MiB before parsing', async () => {
+    const path = scratch('oversized.uaw')
+    const descriptor = openSync(path, 'w')
+    ftruncateSync(descriptor, 50 * 1024 * 1024 + 1)
+    closeSync(descriptor)
+
+    const target = new DatabaseClient(':memory:')
+    target.open()
+    await expect(createService(target).restoreBackup(path)).rejects.toThrow(/50 MiB/)
+    expect(new ProjectRepository(target).list()).toHaveLength(0)
+    target.close()
+  })
+
+  it('rejects more than 100,000 rows across the whole payload before validation', async () => {
+    const payload = Object.fromEntries(backupTables.map((table) => [table, []])) as Record<
+      string,
+      unknown[]
+    >
+    payload.projects = new Array(50_000)
+    payload.audit_events = new Array(50_001)
+    const archivePath = scratch('too-many-rows.uaw')
+    writeFileSync(
+      archivePath,
+      JSON.stringify({
+        format: 'uaw-backup-v1',
+        applicationVersion: '0.1.0',
+        migrationVersions: [1, 2, 3, 4],
+        createdAt: '2026-12-01T00:00:00.000Z',
+        payloadSha256: '0'.repeat(64),
+        payload
+      })
+    )
+
+    const target = new DatabaseClient(':memory:')
+    target.open()
+    await expect(createService(target).restoreBackup(archivePath)).rejects.toThrow(/100,000/)
+    expect(new ProjectRepository(target).list()).toHaveLength(0)
+    target.close()
+  })
+
+  it('validates large memory and capsule relationships through indexed lookups', async () => {
+    const schemaClient = new DatabaseClient(':memory:')
+    schemaClient.open()
+    const schema = schemaClient.portableSchema()
+    schemaClient.close()
+
+    const projectId = 'indexed-project'
+    const timestamp = '2026-12-01T00:00:00.000Z'
+    const payload = Object.fromEntries(backupTables.map((table) => [table, []])) as Record<
+      string,
+      any[]
+    >
+    payload.projects.push({
+      id: projectId,
+      name: 'Indexed',
+      status: 'active',
+      created_at: timestamp,
+      updated_at: timestamp
+    })
+    const relatedRecordCount = 20_000
+    for (let index = 0; index < relatedRecordCount; index += 1) {
+      const id = String(index)
+      payload.memory_items.push({
+        id: `memory-${id}`,
+        project_id: projectId,
+        source: 'user',
+        attribution: null,
+        source_timestamp: null,
+        current_version: 1,
+        status: 'active',
+        created_at: timestamp,
+        updated_at: timestamp,
+        deleted_at: null
+      })
+      payload.memory_versions.push({
+        id: `memory-version-${id}`,
+        memory_id: `memory-${id}`,
+        project_id: projectId,
+        version: 1,
+        content: 'content',
+        source: 'user',
+        attribution: null,
+        source_timestamp: null,
+        actor: null,
+        created_at: timestamp
+      })
+      payload.context_capsules.push({
+        id: `capsule-${id}`,
+        project_id: projectId,
+        name: `Capsule ${id}`,
+        current_revision: 1,
+        created_at: timestamp,
+        updated_at: timestamp
+      })
+      payload.context_capsule_revisions.push({
+        id: `revision-${id}`,
+        capsule_id: `capsule-${id}`,
+        project_id: projectId,
+        revision: 1,
+        content: 'content',
+        review_state: 'unreviewed',
+        created_at: timestamp
+      })
+    }
+
+    let imported = false
+    const database = {
+      health: () => ({ status: 'ok' as const, message: 'ready' }),
+      supportedMigrationVersions: () => [1, 2, 3, 4],
+      portableSchema: () => schema,
+      portableSnapshot: () => ({ migrationVersions: [1, 2, 3, 4], payload }),
+      portableCounts: () => ({
+        projectCount: 0,
+        conversationCount: 0,
+        messageCount: 0,
+        memoryItemCount: 0,
+        capsuleCount: 0,
+        skillCount: 0
+      }),
+      portableHasIdentifierConflicts: () => false,
+      importPortableData: () => {
+        imported = true
+      }
+    }
+    const archivePath = scratch('indexed-relations.uaw')
+    writeFileSync(
+      archivePath,
+      JSON.stringify({
+        format: 'uaw-backup-v1',
+        applicationVersion: '0.1.0',
+        migrationVersions: [1, 2, 3, 4],
+        createdAt: timestamp,
+        payloadSha256: hashPayload(payload),
+        payload
+      })
+    )
+
+    const service = new BackupRecoveryService(
+      database as ConstructorParameters<typeof BackupRecoveryService>[0],
+      '0.1.0'
+    )
+    await expect(service.restoreBackup(archivePath)).resolves.toEqual({
+      importedProjectCount: 1,
+      restoredMigrationVersions: [1, 2, 3, 4]
+    })
+    expect(imported).toBe(true)
+  }, 15_000)
 
   it.each([
     ['unsupported format', (archive: any) => { archive.format = 'future-format' }],

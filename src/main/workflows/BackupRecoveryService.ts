@@ -1,5 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto'
-import { link, readFile, unlink, writeFile } from 'node:fs/promises'
+import { link, open, unlink, writeFile } from 'node:fs/promises'
 import { dirname, resolve } from 'node:path'
 import {
   PORTABLE_BACKUP_TABLES,
@@ -54,6 +54,9 @@ const archiveKeys = [
   'payload'
 ]
 
+const MAX_BACKUP_ARCHIVE_BYTES = 50 * 1024 * 1024
+const MAX_BACKUP_ROWS = 100_000
+
 export const BACKUP_CONTENT_WARNING =
   'User-authored text is not heuristically scrubbed for secrets. Review your content before sharing or moving an archive.'
 
@@ -104,9 +107,10 @@ export class BackupRecoveryService {
     importedProjectCount: number
     restoredMigrationVersions: number[]
   }> {
+    const text = await this.readBoundedArchive(source)
     let archive: unknown
     try {
-      archive = JSON.parse(await readFile(source, 'utf8'))
+      archive = JSON.parse(text)
     } catch {
       throw new Error('The selected backup is not valid JSON.')
     }
@@ -150,6 +154,8 @@ export class BackupRecoveryService {
     if (!this.isRecord(archive.payload) || !this.hasExactKeys(archive.payload, PORTABLE_BACKUP_TABLES)) {
       throw new Error('The backup payload contains unsupported tables or fields.')
     }
+
+    this.assertArchiveRowLimit(archive.payload)
 
     if (this.hashPayload(archive.payload) !== archive.payloadSha256) {
       throw new Error('The backup payload checksum does not match.')
@@ -216,24 +222,32 @@ export class BackupRecoveryService {
     }
 
     const conversations = new Map(payload.conversations.map((row) => [row.id, row]))
-    const messages = payload.messages
-    for (const message of messages) {
+    const memories = new Map(payload.memory_items.map((row) => [row.id, row]))
+    const memoryVersions = new Set(
+      payload.memory_versions.map((version) =>
+        JSON.stringify([version.memory_id, version.project_id, version.version])
+      )
+    )
+    const capsules = new Map(payload.context_capsules.map((row) => [row.id, row]))
+    const revisions = new Map(payload.context_capsule_revisions.map((row) => [row.id, row]))
+    const currentCapsuleRevisions = new Set(
+      payload.context_capsule_revisions.map((revision) =>
+        JSON.stringify([revision.capsule_id, revision.revision])
+      )
+    )
+    const sourceIds = new Set(payload.context_capsule_sources.map((source) => source.id))
+    const skills = new Map(payload.skills.map((skill) => [skill.id, skill]))
+    const skillVersions = new Map(payload.skill_versions.map((version) => [version.id, version]))
+
+    for (const message of payload.messages) {
       const conversation = conversations.get(message.conversation_id)
       if (!conversation || conversation.project_id !== message.project_id) {
         throw new Error('A message refers to an invalid conversation.')
       }
     }
 
-    const memories = new Map(payload.memory_items.map((row) => [row.id, row]))
     for (const memory of payload.memory_items) {
-      if (
-        !payload.memory_versions.some(
-          (version) =>
-            version.memory_id === memory.id &&
-            version.project_id === memory.project_id &&
-            version.version === memory.current_version
-        )
-      ) {
+      if (!memoryVersions.has(JSON.stringify([memory.id, memory.project_id, memory.current_version]))) {
         throw new Error('A memory item refers to a missing current version.')
       }
     }
@@ -243,21 +257,13 @@ export class BackupRecoveryService {
       }
     }
 
-    const capsules = new Map(payload.context_capsules.map((row) => [row.id, row]))
-    const revisions = new Map(payload.context_capsule_revisions.map((row) => [row.id, row]))
     for (const revision of payload.context_capsule_revisions) {
       if (capsules.get(revision.capsule_id)?.project_id !== revision.project_id) {
         throw new Error('A capsule revision refers to an invalid capsule.')
       }
     }
     for (const capsule of payload.context_capsules) {
-      if (
-        !payload.context_capsule_revisions.some(
-          (revision) =>
-            revision.capsule_id === capsule.id &&
-            revision.revision === capsule.current_revision
-        )
-      ) {
+      if (!currentCapsuleRevisions.has(JSON.stringify([capsule.id, capsule.current_revision]))) {
         throw new Error('A capsule refers to a missing current revision.')
       }
     }
@@ -271,7 +277,7 @@ export class BackupRecoveryService {
           : source.source_type === 'memory'
             ? memories
             : source.source_type === 'skill'
-              ? new Map(payload.skills.map((skill) => [skill.id, skill]))
+              ? skills
               : null
       if (!sourceRows || sourceRows.get(source.source_id)?.project_id !== source.project_id) {
         throw new Error('A capsule source refers to an invalid project record.')
@@ -282,7 +288,6 @@ export class BackupRecoveryService {
         throw new Error('Capsule revision details refer to an invalid revision.')
       }
     }
-    const sourceIds = new Set(payload.context_capsule_sources.map((source) => source.id))
     for (const snapshot of payload.context_capsule_source_snapshots) {
       if (!sourceIds.has(snapshot.source_ref_id)) {
         throw new Error('A capsule snapshot refers to an invalid source.')
@@ -298,8 +303,6 @@ export class BackupRecoveryService {
       }
     }
 
-    const skills = new Map(payload.skills.map((skill) => [skill.id, skill]))
-    const skillVersions = new Map(payload.skill_versions.map((version) => [version.id, version]))
     for (const version of payload.skill_versions) {
       if (skills.get(version.skill_id)?.project_id !== version.project_id) {
         throw new Error('A skill version refers to an invalid skill.')
@@ -338,5 +341,45 @@ export class BackupRecoveryService {
 
   private hashPayload(payload: unknown): string {
     return createHash('sha256').update(JSON.stringify(payload)).digest('hex')
+  }
+
+  private assertArchiveRowLimit(payload: Record<string, unknown>): void {
+    let totalRows = 0
+    for (const table of PORTABLE_BACKUP_TABLES) {
+      const rows = payload[table]
+      if (!Array.isArray(rows)) {
+        throw new Error('A backup table is not an array.')
+      }
+      totalRows += rows.length
+      if (totalRows > MAX_BACKUP_ROWS) {
+        throw new Error('The backup contains more than 100,000 records.')
+      }
+    }
+  }
+
+  private async readBoundedArchive(source: string): Promise<string> {
+    const file = await open(source, 'r')
+    try {
+      if ((await file.stat()).size > MAX_BACKUP_ARCHIVE_BYTES) {
+        throw new Error('The backup archive exceeds the 50 MiB limit.')
+      }
+
+      const chunks: Buffer[] = []
+      let totalBytes = 0
+      while (true) {
+        const remainingBytes = MAX_BACKUP_ARCHIVE_BYTES + 1 - totalBytes
+        const buffer = Buffer.allocUnsafe(Math.min(64 * 1024, remainingBytes))
+        const { bytesRead } = await file.read(buffer, 0, buffer.length, null)
+        if (bytesRead === 0) break
+        totalBytes += bytesRead
+        if (totalBytes > MAX_BACKUP_ARCHIVE_BYTES) {
+          throw new Error('The backup archive exceeds the 50 MiB limit.')
+        }
+        chunks.push(buffer.subarray(0, bytesRead))
+      }
+      return Buffer.concat(chunks, totalBytes).toString('utf8')
+    } finally {
+      await file.close()
+    }
   }
 }
