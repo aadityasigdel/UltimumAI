@@ -28,6 +28,12 @@ export type BackupSnapshot = {
 
 export type RecoveryHealth = DatabaseHealth
 
+export type PreparedBackupRestore = {
+  preview: BackupPreview
+  migrationVersions: number[]
+  payload: PortablePayload
+}
+
 type PortableSnapshot = {
   migrationVersions: number[]
   payload: PortablePayload
@@ -107,6 +113,11 @@ export class BackupRecoveryService {
     importedProjectCount: number
     restoredMigrationVersions: number[]
   }> {
+    const prepared = await this.prepareRestore(source)
+    return this.commitRestore(prepared)
+  }
+
+  async prepareRestore(source: string): Promise<PreparedBackupRestore> {
     const text = await this.readBoundedArchive(source)
     let archive: unknown
     try {
@@ -119,6 +130,21 @@ export class BackupRecoveryService {
     if (await this.database.portableHasIdentifierConflicts(payload)) {
       throw new Error('The backup contains identifiers that already exist in this profile.')
     }
+    return {
+      preview: this.previewPayload(payload),
+      migrationVersions,
+      payload
+    }
+  }
+
+  async commitRestore(prepared: PreparedBackupRestore): Promise<{
+    importedProjectCount: number
+    restoredMigrationVersions: number[]
+  }> {
+    const { payload, migrationVersions } = prepared
+    if (await this.database.portableHasIdentifierConflicts(payload)) {
+      throw new Error('The backup contains identifiers that already exist in this profile.')
+    }
     await this.database.importPortableData(payload)
     return {
       importedProjectCount: payload.projects.length,
@@ -128,6 +154,17 @@ export class BackupRecoveryService {
 
   health(): RecoveryHealth {
     return this.database.health()
+  }
+
+  private previewPayload(payload: PortablePayload): BackupPreview {
+    return {
+      projectCount: payload.projects.length,
+      conversationCount: payload.conversations.length,
+      messageCount: payload.messages.length,
+      memoryItemCount: payload.memory_items.length,
+      capsuleCount: payload.context_capsules.length,
+      skillCount: payload.skills.length
+    }
   }
 
   private async validateArchive(value: unknown): Promise<{
