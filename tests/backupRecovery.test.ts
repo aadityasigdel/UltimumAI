@@ -502,6 +502,25 @@ describe('migration recovery and portable backups', () => {
     target.close()
   })
 
+  it('preserves raw database failures during restore preparation', async () => {
+    const source = new DatabaseClient(':memory:')
+    source.open()
+    seedPortableData(source)
+    const archivePath = scratch('raw-conflict-failure.uaw')
+    await createService(source).createBackup(archivePath)
+    source.close()
+
+    const target = new DatabaseClient(':memory:')
+    target.open()
+    const rawFailure = new Error('SQLITE_BUSY')
+    target.portableHasIdentifierConflicts = (() => {
+      throw rawFailure
+    }) as typeof target.portableHasIdentifierConflicts
+
+    await expect(createService(target).prepareRestore(archivePath)).rejects.toBe(rawFailure)
+    target.close()
+  })
+
   it('rejects any project ID conflict before importing other projects or records', async () => {
     const source = new DatabaseClient(':memory:')
     source.open()
