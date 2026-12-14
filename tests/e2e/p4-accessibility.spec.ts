@@ -52,11 +52,43 @@ test.describe('P4 accessibility', () => {
       expect(textScaleLayout.right).toBeLessThanOrEqual(textScaleLayout.viewportWidth)
       expect(textScaleLayout.documentWidth).toBeLessThanOrEqual(textScaleLayout.viewportWidth)
 
+      const normalMotion = await page.evaluate(() => {
+        const keyframes = document.createElement('style')
+        keyframes.textContent =
+          '@keyframes p4-motion-fixture { from { opacity: 0.5; } to { opacity: 1; } }'
+        document.head.append(keyframes)
+
+        const fixture = document.createElement('div')
+        fixture.id = 'p4-motion-fixture'
+        fixture.setAttribute('aria-hidden', 'true')
+        fixture.style.position = 'fixed'
+        fixture.style.animationName = 'p4-motion-fixture'
+        fixture.style.animationDuration = '2s'
+        fixture.style.animationIterationCount = 'infinite'
+        document.body.append(fixture)
+
+        const style = getComputedStyle(fixture)
+        return {
+          duration: style.animationDuration,
+          iterations: style.animationIterationCount,
+          animationCount: fixture.getAnimations().length
+        }
+      })
+      expect(normalMotion.duration).toBe('2s')
+      expect(normalMotion.iterations).toBe('infinite')
+      expect(normalMotion.animationCount).toBeGreaterThan(0)
+
       await page.emulateMedia({ reducedMotion: 'reduce' })
-      const animationCount = await page.evaluate(() =>
-        document.getAnimations().length
-      )
-      expect(animationCount).toBe(0)
+      const reducedMotion = await page.locator('#p4-motion-fixture').evaluate((element) => {
+        const style = getComputedStyle(element)
+        const duration = style.animationDuration
+        return {
+          durationMs: parseFloat(duration) * (duration.endsWith('ms') ? 1 : 1000),
+          iterations: style.animationIterationCount
+        }
+      })
+      expect(reducedMotion.durationMs).toBeCloseTo(0.01, 8)
+      expect(reducedMotion.iterations).toBe('1')
     } finally {
       await app.close()
       await rm(userDataPath, { recursive: true, force: true })
