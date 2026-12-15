@@ -12,7 +12,7 @@ UAW is built in dependency-ordered phases. Provider websites remain the reasonin
 | P1 | Electron shell, projects, isolated provider surfaces, local security baseline | Implemented | Windows 11 prototype, IPC/provider isolation tests |
 | P2 | Context, memory, skills, imports, and first read-only MCP slice | Partial; MCP blocked | Project isolation and local workflow evidence |
 | P3 | Permission-gated assisted provider workflows and sensitive local actions | P3-001 implemented; P3-002 deferred | P3 unit/IPC/E2E evidence-gate tests and local maintainer evidence UI |
-| P4 | Windows packaging, updates, accessibility, backup, and portability | In progress; baseline reconciled | Unsigned package prototype and launch verification, migration/backup recovery, accessibility checks; Windows 11 x64 evidence and ADR-014 packaging prototype remain required. Signing is a later release gate |
+| P4 | Windows packaging, updates, accessibility, backup, and portability | In progress; partial evidence | Unsigned package prototype, migration/backup recovery, focused accessibility checks, and recorded Windows 11 x64 matrix evidence exist. ADR-014 remains unresolved: 12 development-tree audit findings, update/rollback, signing/release, clean-install, macOS/Linux/ARM64, and other Windows evidence remain unresolved |
 | P5 | Advanced memory retrieval and context ranking | Roadmap-level work only | Provenance, retention, and retrieval-quality benchmarks |
 | P6 | Developer workspace integrations | Roadmap-level work only | Project-scoped Git/filesystem evidence and authorization tests |
 | P7 | Plugin system | Roadmap-level work only | OS-enforced isolation and hostile-plugin test evidence |
