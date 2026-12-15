@@ -447,6 +447,10 @@ export class DatabaseEngine {
     const database = this.requireDatabase()
     return PORTABLE_BACKUP_TABLES.some((table) => {
       const primaryKey = PORTABLE_PRIMARY_KEYS[table]
+      const predicate = primaryKey.map((column) => `${column} = ?`).join(' AND ')
+      const existing = database.prepare(
+        `SELECT 1 AS conflict FROM ${table} WHERE ${predicate} LIMIT 1`
+      )
       const seen = new Set()
       return payload[table].some((row) => {
         if (
@@ -459,12 +463,7 @@ export class DatabaseEngine {
         const key = JSON.stringify(primaryKey.map((column) => row[column]))
         if (seen.has(key)) return true
         seen.add(key)
-        const predicate = primaryKey.map((column) => `${column} = ?`).join(' AND ')
-        return Boolean(
-          database
-            .prepare(`SELECT 1 AS conflict FROM ${table} WHERE ${predicate} LIMIT 1`)
-            .get(...primaryKey.map((column) => row[column]))
-        )
+        return Boolean(existing.get(...primaryKey.map((column) => row[column])))
       })
     })
   }
