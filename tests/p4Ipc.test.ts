@@ -1,8 +1,11 @@
 import { describe, expect, it, vi } from 'vitest'
 import { P4Ipc } from '../src/main/ipc/P4Ipc'
+import { BackupArchiveRejectedError } from '../src/main/workflows/BackupRecoveryService'
+import { DatabaseUnavailableError } from '../src/main/database/errors.mjs'
 
 const denied = { ok: false, error: { code: 'P4_DENIED' } }
 const cancelled = { ok: false, error: { code: 'P4_CANCELLED' } }
+const unavailable = { ok: false, error: { code: 'P4_UNAVAILABLE' } }
 
 function createHarness() {
   const trustedUrl = 'file:///uaw/renderer/index.html'
@@ -136,6 +139,24 @@ describe('P4 trusted backup IPC', () => {
     await expect(p4.handle('p4:backup:restore', event())).resolves.toEqual(cancelled)
     expect(service.prepareRestore).toHaveBeenCalledOnce()
     expect(service.commitRestore).not.toHaveBeenCalled()
+  })
+
+  it('maps invalid archive preparation to P4_DENIED', async () => {
+    const { p4, event, service, dialogs } = createHarness()
+    service.prepareRestore.mockRejectedValueOnce(
+      new BackupArchiveRejectedError('The backup archive is invalid.')
+    )
+
+    await expect(p4.handle('p4:backup:restore', event())).resolves.toEqual(denied)
+    expect(dialogs.showMessageBox).not.toHaveBeenCalled()
+  })
+
+  it('maps database failures during restore preparation to P4_UNAVAILABLE', async () => {
+    const { p4, event, service, dialogs } = createHarness()
+    service.prepareRestore.mockRejectedValueOnce(new DatabaseUnavailableError())
+
+    await expect(p4.handle('p4:backup:restore', event())).resolves.toEqual(unavailable)
+    expect(dialogs.showMessageBox).not.toHaveBeenCalled()
   })
 
   it('returns unavailable health explicitly for database failures', async () => {

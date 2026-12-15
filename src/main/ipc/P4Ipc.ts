@@ -4,7 +4,11 @@ import type {
   BackupSnapshot,
   PreparedBackupRestore,
 } from '../workflows/BackupRecoveryService'
-import { BACKUP_CONTENT_WARNING } from '../workflows/BackupRecoveryService'
+import {
+  BACKUP_CONTENT_WARNING,
+  BackupArchiveRejectedError
+} from '../workflows/BackupRecoveryService'
+import { DatabaseUnavailableError } from '../database/errors.mjs'
 
 type Frame = { readonly url: string }
 type RendererContents = { readonly mainFrame: Frame; isDestroyed(): boolean }
@@ -103,8 +107,10 @@ export class P4Ipc {
     let prepared: PreparedBackupRestore
     try {
       prepared = await this.service.prepareRestore(selected.filePaths[0])
-    } catch {
-      return denied
+    } catch (error) {
+      if (error instanceof BackupArchiveRejectedError) return denied
+      if (error instanceof DatabaseUnavailableError) return unavailable
+      return unavailable
     }
 
     const preview = prepared.preview
