@@ -113,6 +113,13 @@ describe('P4 trusted backup IPC', () => {
     expect(service.createBackup).not.toHaveBeenCalled()
   })
 
+  it('maps a rejected save dialog to P4_UNAVAILABLE', async () => {
+    const { p4, event, dialogs } = createHarness()
+    dialogs.showSaveDialog.mockRejectedValueOnce(new Error('save dialog failed'))
+
+    await expect(p4.handle('p4:backup:create', event())).resolves.toEqual(unavailable)
+  })
+
   it('validates once, shows count-only confirmation, and commits only after explicit confirmation', async () => {
     const { p4, event, dialogs, service } = createHarness()
 
@@ -138,6 +145,21 @@ describe('P4 trusted backup IPC', () => {
 
     await expect(p4.handle('p4:backup:restore', event())).resolves.toEqual(cancelled)
     expect(service.prepareRestore).toHaveBeenCalledOnce()
+    expect(service.commitRestore).not.toHaveBeenCalled()
+  })
+
+  it('maps a rejected open dialog to P4_UNAVAILABLE', async () => {
+    const { p4, event, dialogs } = createHarness()
+    dialogs.showOpenDialog.mockRejectedValueOnce(new Error('open dialog failed'))
+
+    await expect(p4.handle('p4:backup:restore', event())).resolves.toEqual(unavailable)
+  })
+
+  it('maps a rejected restore confirmation dialog to P4_UNAVAILABLE', async () => {
+    const { p4, event, dialogs, service } = createHarness()
+    dialogs.showMessageBox.mockRejectedValueOnce(new Error('confirmation dialog failed'))
+
+    await expect(p4.handle('p4:backup:restore', event())).resolves.toEqual(unavailable)
     expect(service.commitRestore).not.toHaveBeenCalled()
   })
 
