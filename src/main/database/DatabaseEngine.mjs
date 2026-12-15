@@ -402,20 +402,25 @@ export class DatabaseEngine {
   }
 
   portableSchema() {
-    const database = this.requireDatabase()
-    for (const table of PORTABLE_BACKUP_TABLES) {
-      const actualColumns = database
-        .prepare(`PRAGMA table_info(${table})`)
-        .all()
-        .map((column) => column.name)
-      if (
-        actualColumns.length !== PORTABLE_COLUMNS[table].length ||
-        actualColumns.some((column, index) => column !== PORTABLE_COLUMNS[table][index])
-      ) {
-        throw new DatabaseUnavailableError()
+    try {
+      const database = this.requireDatabase()
+      for (const table of PORTABLE_BACKUP_TABLES) {
+        const actualColumns = database
+          .prepare(`PRAGMA table_info(${table})`)
+          .all()
+          .map((column) => column.name)
+        if (
+          actualColumns.length !== PORTABLE_COLUMNS[table].length ||
+          actualColumns.some((column, index) => column !== PORTABLE_COLUMNS[table][index])
+        ) {
+          throw new DatabaseUnavailableError()
+        }
       }
+      return PORTABLE_COLUMNS
+    } catch (error) {
+      if (isSqliteError(error)) throw new DatabaseUnavailableError()
+      throw error
     }
-    return PORTABLE_COLUMNS
   }
 
   portableSnapshot() {
@@ -444,28 +449,33 @@ export class DatabaseEngine {
   }
 
   portableHasIdentifierConflicts(payload) {
-    const database = this.requireDatabase()
-    return PORTABLE_BACKUP_TABLES.some((table) => {
-      const primaryKey = PORTABLE_PRIMARY_KEYS[table]
-      const predicate = primaryKey.map((column) => `${column} = ?`).join(' AND ')
-      const existing = database.prepare(
-        `SELECT 1 AS conflict FROM ${table} WHERE ${predicate} LIMIT 1`
-      )
-      const seen = new Set()
-      return payload[table].some((row) => {
-        if (
-          primaryKey.some(
-            (column) => typeof row[column] !== 'string' || row[column].length === 0
-          )
-        ) {
-          return true
-        }
-        const key = JSON.stringify(primaryKey.map((column) => row[column]))
-        if (seen.has(key)) return true
-        seen.add(key)
-        return Boolean(existing.get(...primaryKey.map((column) => row[column])))
+    try {
+      const database = this.requireDatabase()
+      return PORTABLE_BACKUP_TABLES.some((table) => {
+        const primaryKey = PORTABLE_PRIMARY_KEYS[table]
+        const predicate = primaryKey.map((column) => `${column} = ?`).join(' AND ')
+        const existing = database.prepare(
+          `SELECT 1 AS conflict FROM ${table} WHERE ${predicate} LIMIT 1`
+        )
+        const seen = new Set()
+        return payload[table].some((row) => {
+          if (
+            primaryKey.some(
+              (column) => typeof row[column] !== 'string' || row[column].length === 0
+            )
+          ) {
+            return true
+          }
+          const key = JSON.stringify(primaryKey.map((column) => row[column]))
+          if (seen.has(key)) return true
+          seen.add(key)
+          return Boolean(existing.get(...primaryKey.map((column) => row[column])))
+        })
       })
-    })
+    } catch (error) {
+      if (isSqliteError(error)) throw new DatabaseUnavailableError()
+      throw error
+    }
   }
 
   importPortableData(payload) {

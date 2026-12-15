@@ -159,6 +159,14 @@ describe('P4 trusted backup IPC', () => {
     expect(dialogs.showMessageBox).not.toHaveBeenCalled()
   })
 
+  it('maps raw SQLite or service failures during restore preparation to P4_UNAVAILABLE', async () => {
+    const { p4, event, service, dialogs } = createHarness()
+    service.prepareRestore.mockRejectedValueOnce(new Error('SQLITE_BUSY'))
+
+    await expect(p4.handle('p4:backup:restore', event())).resolves.toEqual(unavailable)
+    expect(dialogs.showMessageBox).not.toHaveBeenCalled()
+  })
+
   it('returns unavailable health explicitly for database failures', async () => {
     const { p4, event, service } = createHarness()
     service.health.mockImplementation(() => {

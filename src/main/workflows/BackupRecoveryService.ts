@@ -153,9 +153,7 @@ export class BackupRecoveryService {
       ) {
         throw error
       }
-      throw new BackupArchiveRejectedError(
-        error instanceof Error ? error.message : 'The backup archive is invalid.'
-      )
+      throw error
     }
   }
 
@@ -165,7 +163,7 @@ export class BackupRecoveryService {
   }> {
     const { payload, migrationVersions } = prepared
     if (await this.database.portableHasIdentifierConflicts(payload)) {
-      throw new Error('The backup contains identifiers that already exist in this profile.')
+      throw new BackupArchiveRejectedError('The backup contains identifiers that already exist in this profile.')
     }
     await this.database.importPortableData(payload)
     return {
@@ -194,7 +192,7 @@ export class BackupRecoveryService {
     migrationVersions: number[]
   }> {
     if (!this.isRecord(value) || !this.hasExactKeys(value, archiveKeys)) {
-      throw new Error('The backup archive has an unsupported schema.')
+      throw new BackupArchiveRejectedError('The backup archive has an unsupported schema.')
     }
 
     const archive = value as unknown as BackupArchive
@@ -207,17 +205,17 @@ export class BackupRecoveryService {
       typeof archive.payloadSha256 !== 'string' ||
       !/^[a-f0-9]{64}$/.test(archive.payloadSha256)
     ) {
-      throw new Error('The backup metadata is unsupported or malformed.')
+      throw new BackupArchiveRejectedError('The backup metadata is unsupported or malformed.')
     }
 
     if (!this.isRecord(archive.payload) || !this.hasExactKeys(archive.payload, PORTABLE_BACKUP_TABLES)) {
-      throw new Error('The backup payload contains unsupported tables or fields.')
+      throw new BackupArchiveRejectedError('The backup payload contains unsupported tables or fields.')
     }
 
     this.assertArchiveRowLimit(archive.payload)
 
     if (this.hashPayload(archive.payload) !== archive.payloadSha256) {
-      throw new Error('The backup payload checksum does not match.')
+      throw new BackupArchiveRejectedError('The backup payload checksum does not match.')
     }
 
     const supportedMigrations = await this.database.supportedMigrationVersions()
@@ -229,7 +227,7 @@ export class BackupRecoveryService {
           !Number.isSafeInteger(version) || version !== supportedMigrations[index]
       )
     ) {
-      throw new Error('The backup uses unsupported or malformed migration versions.')
+      throw new BackupArchiveRejectedError('The backup uses unsupported or malformed migration versions.')
     }
 
     const schema = await this.database.portableSchema()
@@ -246,7 +244,7 @@ export class BackupRecoveryService {
     for (const table of PORTABLE_BACKUP_TABLES) {
       const rows = payload[table]
       if (!Array.isArray(rows)) {
-        throw new Error('A backup table is not an array.')
+        throw new BackupArchiveRejectedError('A backup table is not an array.')
       }
 
       for (const row of rows) {
@@ -260,7 +258,7 @@ export class BackupRecoveryService {
               (typeof field !== 'number' || !Number.isFinite(field))
           )
         ) {
-          throw new Error('A backup record has an unsupported schema or value.')
+          throw new BackupArchiveRejectedError('A backup record has an unsupported schema or value.')
         }
       }
     }
@@ -269,13 +267,13 @@ export class BackupRecoveryService {
   private validateRelationships(payload: PortablePayload): void {
     const projects = new Set(payload.projects.map((row) => row.id))
     if (projects.size !== payload.projects.length || [...projects].some((id) => !id)) {
-      throw new Error('The backup contains duplicate or invalid project identifiers.')
+      throw new BackupArchiveRejectedError('The backup contains duplicate or invalid project identifiers.')
     }
 
     for (const table of PORTABLE_BACKUP_TABLES) {
       for (const row of payload[table]) {
         if ('project_id' in row && !projects.has(row.project_id)) {
-          throw new Error('A backup record refers to a project that is not included.')
+          throw new BackupArchiveRejectedError('A backup record refers to a project that is not included.')
         }
       }
     }
@@ -301,34 +299,34 @@ export class BackupRecoveryService {
     for (const message of payload.messages) {
       const conversation = conversations.get(message.conversation_id)
       if (!conversation || conversation.project_id !== message.project_id) {
-        throw new Error('A message refers to an invalid conversation.')
+        throw new BackupArchiveRejectedError('A message refers to an invalid conversation.')
       }
     }
 
     for (const memory of payload.memory_items) {
       if (!memoryVersions.has(JSON.stringify([memory.id, memory.project_id, memory.current_version]))) {
-        throw new Error('A memory item refers to a missing current version.')
+        throw new BackupArchiveRejectedError('A memory item refers to a missing current version.')
       }
     }
     for (const version of payload.memory_versions) {
       if (memories.get(version.memory_id)?.project_id !== version.project_id) {
-        throw new Error('A memory version refers to an invalid memory item.')
+        throw new BackupArchiveRejectedError('A memory version refers to an invalid memory item.')
       }
     }
 
     for (const revision of payload.context_capsule_revisions) {
       if (capsules.get(revision.capsule_id)?.project_id !== revision.project_id) {
-        throw new Error('A capsule revision refers to an invalid capsule.')
+        throw new BackupArchiveRejectedError('A capsule revision refers to an invalid capsule.')
       }
     }
     for (const capsule of payload.context_capsules) {
       if (!currentCapsuleRevisions.has(JSON.stringify([capsule.id, capsule.current_revision]))) {
-        throw new Error('A capsule refers to a missing current revision.')
+        throw new BackupArchiveRejectedError('A capsule refers to a missing current revision.')
       }
     }
     for (const source of payload.context_capsule_sources) {
       if (revisions.get(source.revision_id)?.project_id !== source.project_id) {
-        throw new Error('A capsule source refers to an invalid revision.')
+        throw new BackupArchiveRejectedError('A capsule source refers to an invalid revision.')
       }
       const sourceRows =
         source.source_type === 'conversation'
@@ -339,17 +337,17 @@ export class BackupRecoveryService {
               ? skills
               : null
       if (!sourceRows || sourceRows.get(source.source_id)?.project_id !== source.project_id) {
-        throw new Error('A capsule source refers to an invalid project record.')
+        throw new BackupArchiveRejectedError('A capsule source refers to an invalid project record.')
       }
     }
     for (const detail of payload.context_capsule_revision_details) {
       if (!revisions.has(detail.revision_id)) {
-        throw new Error('Capsule revision details refer to an invalid revision.')
+        throw new BackupArchiveRejectedError('Capsule revision details refer to an invalid revision.')
       }
     }
     for (const snapshot of payload.context_capsule_source_snapshots) {
       if (!sourceIds.has(snapshot.source_ref_id)) {
-        throw new Error('A capsule snapshot refers to an invalid source.')
+        throw new BackupArchiveRejectedError('A capsule snapshot refers to an invalid source.')
       }
     }
     for (const handoff of payload.capsule_handoff_records) {
@@ -358,18 +356,18 @@ export class BackupRecoveryService {
         revisions.get(handoff.revision_id)?.project_id !== handoff.project_id ||
         revisions.get(handoff.revision_id)?.capsule_id !== handoff.capsule_id
       ) {
-        throw new Error('A capsule handoff refers to an invalid capsule or revision.')
+        throw new BackupArchiveRejectedError('A capsule handoff refers to an invalid capsule or revision.')
       }
     }
 
     for (const version of payload.skill_versions) {
       if (skills.get(version.skill_id)?.project_id !== version.project_id) {
-        throw new Error('A skill version refers to an invalid skill.')
+        throw new BackupArchiveRejectedError('A skill version refers to an invalid skill.')
       }
     }
     for (const metadata of payload.skill_metadata) {
       if (skills.get(metadata.skill_id)?.project_id !== metadata.project_id) {
-        throw new Error('Skill metadata refers to an invalid skill.')
+        throw new BackupArchiveRejectedError('Skill metadata refers to an invalid skill.')
       }
     }
     for (const selection of payload.skill_selections) {
@@ -378,7 +376,7 @@ export class BackupRecoveryService {
         skillVersions.get(selection.skill_version_id)?.project_id !== selection.project_id ||
         skillVersions.get(selection.skill_version_id)?.skill_id !== selection.skill_id
       ) {
-        throw new Error('A skill selection refers to an invalid project record.')
+        throw new BackupArchiveRejectedError('A skill selection refers to an invalid project record.')
       }
     }
 
@@ -407,11 +405,11 @@ export class BackupRecoveryService {
     for (const table of PORTABLE_BACKUP_TABLES) {
       const rows = payload[table]
       if (!Array.isArray(rows)) {
-        throw new Error('A backup table is not an array.')
+        throw new BackupArchiveRejectedError('A backup table is not an array.')
       }
       totalRows += rows.length
       if (totalRows > MAX_BACKUP_ROWS) {
-        throw new Error('The backup contains more than 100,000 records.')
+        throw new BackupArchiveRejectedError('The backup contains more than 100,000 records.')
       }
     }
   }
