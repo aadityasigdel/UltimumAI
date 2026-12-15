@@ -8,7 +8,7 @@
 | MCP | Blocked | MCP launch/status are denied by default. Remote MCP is disabled. MCP implementation, compatibility evidence, and OS-isolation evidence do not exist, so local MCP is not marked complete or available. |
 | P3-001 | Implemented; no capability has verified evidence | Local application-global evidence repository, fail-closed policy/IPC, and maintainer UI with unit/E2E coverage |
 | P3-002 | Deferred | Concrete eligible action and authorization boundary not established |
-| P4 | Not started | No implementation evidence |
+| P4 | In progress; Task 1 baseline reconciled | P4 approved design/plan established; implementation evidence, Windows 11 x64 prototype, migration/backup recovery, and accessibility checks remain outstanding. MCP, P3-002, provider automation, signing, and publishing remain deferred |
 | P5-P10 | Roadmap-level work only | No formal implementation approval or requirement phase beyond the P4 baseline |
 
 ## P0 completion checklist
