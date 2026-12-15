@@ -4,6 +4,7 @@ import workflowMigration from './migrations/002_p2_workflows.sql?raw'
 import capsuleMigration from './migrations/003_p2_capsule_handoff.sql?raw'
 import providerEvidenceMigration from './migrations/004_p3_provider_evidence.sql?raw'
 import { DatabaseUnavailableError, ProjectOperationDeniedError } from './errors.mjs'
+import type { DatabaseHealth, PortablePayload } from './DatabaseEngine.mjs'
 import type { Project } from '../projects/ProjectRepository'
 import type { ImportMetadata, ImportedConversation } from '../workflows/ConversationRepository'
 import type {
@@ -34,6 +35,7 @@ import type {
 type WorkerResponse =
   | { id: number; ok: true; value: unknown }
   | { id: number; ok: false; code: 'DATABASE_UNAVAILABLE' | 'PROJECT_DENIED' }
+type WorkerHealthMessage = { type: 'health'; value: DatabaseHealth }
 
 export class DatabaseWorkerClient {
   private readonly worker: Worker
@@ -45,6 +47,10 @@ export class DatabaseWorkerClient {
   private failed = false
   private closed = false
   private closePromise: Promise<void> | null = null
+  private latestHealth: DatabaseHealth = {
+    status: 'recovery_required',
+    message: 'Database startup has not completed.'
+  }
 
   constructor(databasePath: string) {
     this.worker = new Worker(new URL('./DatabaseWorker.mjs', import.meta.url), {
@@ -56,7 +62,9 @@ export class DatabaseWorkerClient {
         providerEvidenceMigration
       }
     })
-    this.worker.on('message', (response: WorkerResponse) => this.onMessage(response))
+    this.worker.on('message', (response: WorkerResponse | WorkerHealthMessage) =>
+      this.onMessage(response)
+    )
     this.worker.on('error', () => this.failPending())
     this.worker.on('exit', () => {
       if (!this.closed) this.failPending()
@@ -101,6 +109,41 @@ export class DatabaseWorkerClient {
 
   migrationVersions(): Promise<number[]> {
     return this.request<number[]>('migrationVersions')
+  }
+
+  supportedMigrationVersions(): Promise<number[]> {
+    return this.request<number[]>('supportedMigrationVersions')
+  }
+
+  portableSnapshot(): Promise<{ migrationVersions: number[]; payload: PortablePayload }> {
+    return this.request('portableSnapshot')
+  }
+
+  portableCounts(): Promise<{
+    projectCount: number
+    conversationCount: number
+    messageCount: number
+    memoryItemCount: number
+    capsuleCount: number
+    skillCount: number
+  }> {
+    return this.request('portableCounts')
+  }
+
+  portableSchema(): Promise<Record<string, string[]>> {
+    return this.request('portableSchema')
+  }
+
+  portableHasIdentifierConflicts(payload: PortablePayload): Promise<boolean> {
+    return this.request<boolean>('portableHasIdentifierConflicts', payload)
+  }
+
+  importPortableData(payload: PortablePayload): Promise<void> {
+    return this.request<void>('importPortableData', payload)
+  }
+
+  health(): DatabaseHealth {
+    return this.latestHealth
   }
 
   recordPermissionReview(
@@ -300,7 +343,12 @@ export class DatabaseWorkerClient {
     })
   }
 
-  private onMessage(response: WorkerResponse): void {
+  private onMessage(response: WorkerResponse | WorkerHealthMessage): void {
+    if ('type' in response) {
+      this.latestHealth = response.value
+      return
+    }
+
     const pending = this.pending.get(response.id)
     if (!pending) return
     this.pending.delete(response.id)
@@ -316,6 +364,11 @@ export class DatabaseWorkerClient {
 
   private failPending(): void {
     this.failed = true
+    this.latestHealth = {
+      status: 'recovery_required',
+      message:
+        'Database worker failed. Existing data was preserved; review recovery options before retrying.'
+    }
     for (const pending of this.pending.values()) {
       pending.reject(new DatabaseUnavailableError())
     }

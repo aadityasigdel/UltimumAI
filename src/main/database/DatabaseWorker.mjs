@@ -17,6 +17,10 @@ let memories = null
 let skills = null
 let capsules = null
 let providerEvidence = null
+let recoveryHealth = {
+  status: 'recovery_required',
+  message: 'Database startup has not completed.'
+}
 
 try {
   database = new DatabaseEngine(
@@ -33,10 +37,16 @@ try {
   skills = new SkillRepository(database)
   capsules = new CapsuleRepository(database)
   providerEvidence = new ProviderEvidenceRepository(database)
+  recoveryHealth = database.health()
 } catch {
+  recoveryHealth = database?.health() ?? {
+    status: 'recovery_required',
+    message: 'Database startup failed. Existing data was preserved; review recovery options before retrying.'
+  }
   database?.close()
-  database = null
 }
+
+parentPort.postMessage({ type: 'health', value: recoveryHealth })
 
 parentPort.on('message', ({ id, action, payload }) => {
   if (action === 'close') {
@@ -47,6 +57,11 @@ parentPort.on('message', ({ id, action, payload }) => {
   }
 
   try {
+    if (action === 'health') {
+      parentPort.postMessage({ id, ok: true, value: recoveryHealth })
+      return
+    }
+
     if (!database || !repository || !conversations || !memories || !skills || !capsules || !providerEvidence) {
       throw new DatabaseUnavailableError()
     }
@@ -79,6 +94,24 @@ parentPort.on('message', ({ id, action, payload }) => {
         break
       case 'migrationVersions':
         value = database.migrationVersions()
+        break
+      case 'supportedMigrationVersions':
+        value = database.supportedMigrationVersions()
+        break
+      case 'portableSnapshot':
+        value = database.portableSnapshot()
+        break
+      case 'portableCounts':
+        value = database.portableCounts()
+        break
+      case 'portableSchema':
+        value = database.portableSchema()
+        break
+      case 'portableHasIdentifierConflicts':
+        value = database.portableHasIdentifierConflicts(payload)
+        break
+      case 'importPortableData':
+        value = database.importPortableData(payload)
         break
       case 'importText':
         value = conversations.importText(

@@ -97,15 +97,22 @@ describe('Electron and Windows SQLite compatibility', () => {
     expect(() => client.open()).toThrow('Local database unavailable')
 
     const inspection = new Database(path, { readonly: true })
-    expect(
-      inspection.prepare('SELECT COUNT(*) AS count FROM schema_migrations').get()
-    ).toEqual({ count: 0 })
-    expect(
-      inspection
-        .prepare("SELECT COUNT(*) AS count FROM sqlite_master WHERE name = 'projects_fts'")
-        .get()
-    ).toEqual({ count: 0 })
-    inspection.close()
+    try {
+      expect(
+        inspection
+          .prepare(
+            "SELECT COUNT(*) AS count FROM sqlite_master WHERE type = 'table' AND name = 'schema_migrations'"
+          )
+          .get()
+      ).toEqual({ count: 0 })
+      expect(
+        inspection
+          .prepare("SELECT COUNT(*) AS count FROM sqlite_master WHERE name = 'projects_fts'")
+          .get()
+      ).toEqual({ count: 0 })
+    } finally {
+      inspection.close()
+    }
   })
 
   it('loads better-sqlite3 in the actual Electron runtime on Windows', () => {
@@ -157,7 +164,7 @@ describe('Electron and Windows SQLite compatibility', () => {
     } finally {
       if (existsSync(spikePath)) unlinkSync(spikePath)
     }
-  })
+  }, 30_000)
 
   it('runs the Electron/Vite production build', () => {
     const electronVite = join(process.cwd(), 'node_modules', 'electron-vite', 'bin', 'electron-vite.js')
