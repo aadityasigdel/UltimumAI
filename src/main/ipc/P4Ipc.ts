@@ -66,9 +66,9 @@ export class P4Ipc {
         case 'p4:backup:preview':
           return { ok: true, value: await this.service.preview() } as P4Result<BackupPreview>
         case 'p4:backup:create':
-          return this.createBackup()
+          return await this.createBackup()
         case 'p4:backup:restore':
-          return this.restoreBackup()
+          return await this.restoreBackup()
         case 'p4:recovery:health':
           return { ok: true, value: this.service.health() }
         default:

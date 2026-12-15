@@ -306,6 +306,36 @@ describe('migration recovery and portable backups', () => {
     client.close()
   })
 
+  it('rejects backup creation with more than 100,000 rows before publishing the archive', async () => {
+    const payload = Object.fromEntries(backupTables.map((table) => [table, []])) as Record<
+      string,
+      unknown[]
+    >
+    payload.audit_events = new Array(100_001)
+    const path = scratch('too-many-rows-created.uaw')
+    const service = createService({
+      portableSnapshot: () => ({ migrationVersions: [1, 2, 3, 4], payload })
+    } as never)
+
+    await expect(service.createBackup(path)).rejects.toThrow(/100,000/)
+    expect(existsSync(path)).toBe(false)
+  })
+
+  it('rejects backup creation above 50 MiB before publishing the archive', async () => {
+    const payload = Object.fromEntries(backupTables.map((table) => [table, []])) as Record<
+      string,
+      unknown[]
+    >
+    payload.audit_events = [{ content: 'x'.repeat(50 * 1024 * 1024) }]
+    const path = scratch('oversized-created.uaw')
+    const service = createService({
+      portableSnapshot: () => ({ migrationVersions: [1, 2, 3, 4], payload })
+    } as never)
+
+    await expect(service.createBackup(path)).rejects.toThrow(/50 MiB/)
+    expect(existsSync(path)).toBe(false)
+  })
+
   it('rejects restore archives larger than 50 MiB before parsing', async () => {
     const path = scratch('oversized.uaw')
     const descriptor = openSync(path, 'w')

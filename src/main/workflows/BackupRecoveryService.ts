@@ -91,6 +91,7 @@ export class BackupRecoveryService {
 
   async createBackup(destination: string): Promise<BackupSnapshot> {
     const { migrationVersions, payload } = await this.database.portableSnapshot()
+    this.assertArchiveRowLimit(payload)
     const createdAt = new Date().toISOString()
     const snapshot: BackupSnapshot = {
       format: 'uaw-backup-v1',
@@ -100,13 +101,17 @@ export class BackupRecoveryService {
       payloadSha256: this.hashPayload(payload)
     }
     const archive: BackupArchive = { ...snapshot, payload }
+    const serializedArchive = JSON.stringify(archive, null, 2)
+    if (Buffer.byteLength(serializedArchive, 'utf8') > MAX_BACKUP_ARCHIVE_BYTES) {
+      throw new BackupArchiveRejectedError('The backup archive exceeds the 50 MiB limit.')
+    }
     const resolvedDestination = resolve(destination)
     const temporaryPath = resolve(
       dirname(resolvedDestination),
       `.uaw-backup-${randomUUID()}.tmp`
     )
     try {
-      await writeFile(temporaryPath, JSON.stringify(archive, null, 2), {
+      await writeFile(temporaryPath, serializedArchive, {
         encoding: 'utf8',
         flag: 'wx'
       })
