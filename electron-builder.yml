@@ -1,0 +1,35 @@
+appId: ai.ultimumai.desktop
+productName: UltimumAI
+directories:
+  output: dist
+files:
+  - out/**/*
+  - package.json
+  - '!**/.env*'
+  - '!**/*.{pem,key,p12,pfx}'
+  - '!**/*.{sqlite,sqlite-wal,sqlite-shm,db}'
+  - '!**/*cookie*'
+  - '!**/*token*'
+  - '!**/*credential*'
+  - '!**/*secret*'
+  - '!**/provider-data/**'
+  - '!**/session-data/**'
+  - '!**/mcp-data/**'
+  - '!**/Partitions/**'
+asar: true
+asarUnpack:
+  - node_modules/better-sqlite3/prebuilds/win32-x64.node
+npmRebuild: false
+nodeGypRebuild: false
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  artifactName: ${productName}-${version}-Windows-x64.${ext}
+  forceCodeSigning: false
+  signExecutable: false
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
