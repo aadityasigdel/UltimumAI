@@ -127,34 +127,39 @@ git commit -m "feat(p4): add migration recovery and backup service" -m "Co-autho
 - Modify: `src/main/index.ts`
 - Modify: `src/preload/contracts.ts`
 - Modify: `src/preload/index.ts`
+- Modify: `src/main/workflows/BackupRecoveryService.ts`
 - Create: `src/renderer/src/features/p4/RecoveryWorkspace.tsx`
 - Modify: `src/renderer/src/App.tsx`
 - Create: `tests/p4Ipc.test.ts`
 - Create: `tests/e2e/p4-recovery.spec.ts`
+- Modify: `tests/backupRecovery.test.ts`
+- Modify: `docs/superpowers/specs/2026-12-04-uaw-p4-compatibility-design.md`
+- Modify: `docs/superpowers/plans/2026-12-04-uaw-p4-compatibility.md`
 
 **Interfaces:**
 - Produces:
+  - `P4FailureCode = 'P4_DENIED' | 'P4_UNAVAILABLE' | 'P4_CANCELLED'`
+  - `P4Result<T> = { ok: true; value: T } | { ok: false; error: { code: P4FailureCode } }`
   - `P4Api.previewBackup(): Promise<P4Result<BackupPreview>>`
   - `P4Api.createBackup(): Promise<P4Result<BackupSnapshot>>`
   - `P4Api.restoreBackup(): Promise<P4Result<{ importedProjectCount: number; restoredMigrationVersions: number[] }>>`
   - `P4Api.health(): Promise<P4Result<{ status: 'ok' | 'recovery_required'; message: string }>>`
 
-- [ ] **Step 1: Write failing P4 IPC/UI tests**
+- [x] **Step 1: Write failing P4 IPC/UI tests**
 
-Add tests for trusted sender/subframe denial, exact payload rejection, provider/session/MCP/credential-field exclusion, database unavailable state, preview-only recovery UI, and inaccessible provider/session fields.
+Add tests for trusted sender/subframe denial, exact zero-argument payload shape, provider/session/MCP/credential-field exclusion, database unavailable state, dialog cancellation, count-only restore preview, explicit confirmation, and no import when confirmation is cancelled.
 
 Run: `npm test -- --run tests/p4Ipc.test.ts`
 Expected: FAIL because P4 IPC/API surface does not exist.
 
-- [ ] **Step 2: Implement narrow P4 IPC**
+- [x] **Step 2: Implement narrow P4 IPC**
+Implement only `p4:backup:preview`, `p4:backup:create`, `p4:backup:restore`, and `p4:recovery:health`. All calls validate the trusted main frame and exact zero-argument shape. Use main-process native dialogs for paths; renderer IPC never accepts or returns paths. For restore, validate the selected archive once, display a count-only preview and warning in a trusted confirmation dialog, then import that same validated in-memory archive only after explicit confirmation. Return `P4_CANCELLED` if the user cancels a dialog.
 
-Implement only `p4:backup:preview`, `p4:backup:create`, `p4:backup:restore`, and `p4:recovery:health`. All calls validate the trusted main frame and exact payload shape. Use main-process native dialogs for paths; no renderer-controlled path reaches the service.
+- [x] **Step 3: Implement recovery workspace**
 
-- [ ] **Step 3: Implement recovery workspace**
+Add preview/create/restore controls, explicit loading/error/empty states, accessible announcements, and no provider-session access. The restore action invokes a trusted main-process count-only confirmation and warning before import; UI copy warns that arbitrary user-authored text is not heuristically scrubbed. Import new projects only; never overwrite existing projects.
 
-Add preview/create/restore controls, explicit loading/error/empty states, accessible announcements, and no provider-session access. Preview only safe data categories/counts and warns that arbitrary user-authored text is not heuristically scrubbed. Require explicit confirmation before importing new projects; never overwrite existing projects.
-
-- [ ] **Step 4: Run focused IPC and E2E tests**
+- [x] **Step 4: Run focused IPC and E2E tests**
 
 Run: `npm test -- --run tests/p4Ipc.test.ts tests/backupRecovery.test.ts && npm run test:e2e -- --grep "P4 recovery"`
 Expected: PASS; malformed data and untrusted senders are denied.
@@ -162,7 +167,7 @@ Expected: PASS; malformed data and untrusted senders are denied.
 - [ ] **Step 5: Commit**
 
 ```powershell
-git add -- src\main\ipc\P4Ipc.ts src\main\ipc\IpcAuthorization.ts src\main\index.ts src\preload\contracts.ts src\preload\index.ts src\renderer\src\features\p4\RecoveryWorkspace.tsx src\renderer\src\App.tsx tests\p4Ipc.test.ts tests\e2e\p4-recovery.spec.ts
+git add -- src\main\ipc\P4Ipc.ts src\main\ipc\IpcAuthorization.ts src\main\index.ts src\preload\contracts.ts src\preload\index.ts src\main\workflows\BackupRecoveryService.ts src\renderer\src\features\p4\RecoveryWorkspace.tsx src\renderer\src\App.tsx tests\p4Ipc.test.ts tests\e2e\p4-recovery.spec.ts tests\backupRecovery.test.ts docs\superpowers\specs\2026-12-04-uaw-p4-compatibility-design.md docs\superpowers\plans\2026-12-04-uaw-p4-compatibility.md
 git commit -m "feat(p4): add trusted recovery workspace" -m "Co-authored-by: Copilot <223556219+Copilot@users.noreply.github.com>"
 ```
 
