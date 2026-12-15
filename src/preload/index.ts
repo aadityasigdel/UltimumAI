@@ -64,6 +64,12 @@ const appApi = Object.freeze({
     recordCapability: (draft: unknown) =>
       ipcRenderer.invoke('p3:capability:record', draft)
   }),
+  p4: Object.freeze({
+    previewBackup: () => ipcRenderer.invoke('p4:backup:preview'),
+    createBackup: () => ipcRenderer.invoke('p4:backup:create'),
+    restoreBackup: () => ipcRenderer.invoke('p4:backup:restore'),
+    health: () => ipcRenderer.invoke('p4:recovery:health')
+  }),
   providers: Object.freeze({
     open: (provider: Parameters<UawApi['providers']['open']>[0]) =>
       ipcRenderer.invoke('provider:open', { provider }),

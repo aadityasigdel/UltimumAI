@@ -15,7 +15,7 @@ test('P3 permission evidence starts unknown and keeps manual provider workflows 
 
   try {
     const page = await app.firstWindow()
-    await expect(page.getByRole('heading', { name: 'UltimumAI P3' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'UltimumAI P4' })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Provider permission evidence' })).toBeVisible()
     await expect(page.locator('[data-testid="provider-evidence-state"]')).toHaveCount(21)
     await expect(page.getByText(/Gate eligibility is not an implemented automation feature/i)).toBeVisible()

@@ -13,6 +13,8 @@ import { SkillService } from './workflows/SkillService'
 import { CapsuleService } from './workflows/CapsuleService'
 import { ProviderEvidenceService } from './workflows/ProviderEvidenceService'
 import { P3Ipc } from './ipc/P3Ipc'
+import { P4Ipc } from './ipc/P4Ipc'
+import { BackupRecoveryService } from './workflows/BackupRecoveryService'
 
 const currentDirectory = dirname(fileURLToPath(import.meta.url))
 const ipcChannels = [
@@ -49,7 +51,11 @@ const ipcChannels = [
   'p2:capsule:handoff-records',
   'p3:evidence:list',
   'p3:permission:record',
-  'p3:capability:record'
+  'p3:capability:record',
+  'p4:backup:preview',
+  'p4:backup:create',
+  'p4:backup:restore',
+  'p4:recovery:health'
 ] as const
 const denied = { ok: false, error: { code: 'PROJECT_DENIED' } }
 let databaseWorker: DatabaseWorkerClient | null = null
@@ -133,13 +139,23 @@ function createMainWindow(projectService: ProjectService): void {
         (url) => isTrustedRendererUrl(url, expectedRendererUrl)
       )
     : null
+  const p4 = databaseWorker && applicationVersion
+    ? new P4Ipc(
+        new BackupRecoveryService(databaseWorker, applicationVersion),
+        window.webContents,
+        (url) => isTrustedRendererUrl(url, expectedRendererUrl),
+        undefined,
+        window
+      )
+    : null
   const authorization = new IpcAuthorization(
     projectService,
     window.webContents,
     (url) => isTrustedRendererUrl(url, expectedRendererUrl),
     providerViews,
     p2,
-    p3
+    p3,
+    p4
   )
   activeAuthorization = authorization
   window.on('closed', () => {

@@ -14,6 +14,21 @@ body {
   overflow-y: auto;
 }
 
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible {
+  outline: 3px solid #315ec6;
+  outline-offset: 2px;
+}
+
 .evidence-workspace {
   border-block-start: 1px solid #d5d9df;
   margin-block-start: 24px;
@@ -75,6 +90,43 @@ fieldset {
   margin-block-start: 16px;
 }
 
+.recovery-workspace {
+  border-block-start: 1px solid #d5d9df;
+  margin-block-start: 24px;
+  padding-block-start: 20px;
+}
+
+.recovery-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.recovery-controls button:focus-visible {
+  outline: 3px solid #315ec6;
+  outline-offset: 2px;
+}
+
+.recovery-preview {
+  display: grid;
+  grid-template-columns: minmax(120px, 1fr) minmax(40px, auto);
+  max-width: 360px;
+  gap: 4px 12px;
+  padding: 12px;
+  border: 1px solid #d5d9df;
+  border-radius: 6px;
+}
+
+.recovery-preview dd {
+  margin: 0;
+  text-align: end;
+}
+
+.recovery-error {
+  color: #8a1c1c;
+  font-weight: 700;
+}
+
 .runtime-target {
   color: #49515a;
   font-size: 0.875rem;
@@ -88,5 +140,16 @@ fieldset {
   .evidence-layout,
   .evidence-controls {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
   }
 }

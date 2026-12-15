@@ -2,7 +2,7 @@
 
 UltimumAI (UAW) is a proposed local-first desktop workspace for organizing AI-provider conversations, reusable context, project memory, skills, and locally authorized tools around the provider websites people already use.
 
-> **Project status:** P1 is implemented and smoke-verified on Windows x64. P2 local workflows are partially implemented and tested, with MCP launch/status blocked until compatibility and OS-isolation evidence exists. P3-001 evidence-gate workflows are implemented and unit/E2E tested, while P3-002 approval integration remains deferred. The verified slice covers the Electron shell, project create/open/archive, manual open/close controls for isolated provider views, local conversation import, memory CRUD, project-skill selection, reviewed capsule copy/export, database failure reporting, and a local evidence registry. Provider views use fixed allowlisted entry URLs and sit beside the local workspace. The UI does not submit prompts, scrape, extract conversations, insert results, run executable skills/plugins, or automate providers. Remote MCP is disabled. This is not a packaged or released application, and it does not imply support for capabilities outside that slice.
+> **Project status:** P1 is implemented and smoke-verified on Windows x64. P2 local workflows are partially implemented and tested, with MCP launch/status blocked until compatibility and OS-isolation evidence exists. P3-001 evidence-gate workflows are implemented and unit/E2E tested, while P3-002 approval integration remains deferred. P4 database recovery, portable backup/restore, trusted recovery IPC/UI, accessibility checks, and a provisional unsigned Windows x64 packaging prototype are implemented; P4 compatibility evidence is partial and ADR-014 has not selected a packaging tool. The verified slice covers the Electron shell, project create/open/archive, manual open/close controls for isolated provider views, local conversation import, memory CRUD, project-skill selection, reviewed capsule copy/export, database failure reporting, a local evidence registry, and the P4 recovery controls. Provider views use fixed allowlisted entry URLs and sit beside the local workspace. The UI does not submit prompts, scrape, extract conversations, insert results, run executable skills/plugins, or automate providers. Remote MCP is disabled. This is not a supported or released application, and it does not imply support for capabilities outside that slice.
 
 ## Product direction
 
@@ -31,28 +31,32 @@ Local MCP hosting and locally authorized tools are separate from provider websit
 
 ## Screenshots
 
-Screenshots: **pending** — the P1/P2 UI is covered by automated Electron smoke tests, but no screenshot artifact has been captured.
+Screenshots: **pending** — P1/P2/P4 UI behavior has automated coverage, but no screenshot artifact has been captured.
 
 ## Proposed technology and platforms
 
-The P1 implementation uses Electron, TypeScript, React, Vite, SQLite/FTS5, and Playwright; dependency versions are recorded in `package.json` and `package-lock.json`. The official MCP TypeScript SDK, packaging, logging, editor, and terminal technologies remain proposals or phase-dependent choices. A successful build and smoke run on this Windows x64 environment do not certify other Windows versions or architectures. See the [approved foundation design](docs/superpowers/specs/2026-12-03-uaw-phase-0-foundation-design.md) and [technical research register](docs/architecture/TECHNICAL_RESEARCH.md).
+The P1 implementation uses Electron, TypeScript, React, Vite, SQLite/FTS5, and Playwright; dependency versions are recorded in `package.json` and `package-lock.json`. The official MCP TypeScript SDK, logging, editor, and terminal technologies remain proposals or phase-dependent choices. `electron-builder` is only a provisional packaging candidate under ADR-014. A successful build and smoke run on this Windows x64 environment do not certify other Windows versions or architectures. See the [approved foundation design](docs/superpowers/specs/2026-12-03-uaw-phase-0-foundation-design.md) and [technical research register](docs/architecture/TECHNICAL_RESEARCH.md).
 
-- **Primary target:** Windows 11 x64. The Task 5 build and Electron smoke run were performed on Windows x64; the exact Windows release was not captured, so this is not Windows 11 support certification.
-- **Other operating systems/architectures:** compatibility targets to evaluate later; none are currently supported or tested.
+- **Primary target:** Windows 11 x64. The Task 4 package prototype was built, installed, and launched on Windows 11 Pro x64, build 26300. This evidence does not establish a supported or released application.
+- **Other operating systems/architectures:** macOS, Linux, ARM64, and non-Windows targets remain unverified; see the [Windows 11 x64 compatibility matrix](docs/compatibility/WINDOWS_11_X64_MATRIX.md).
 
 ## Prerequisites and development status
 
-The package scripts require Node.js/npm and the dependencies declared in the manifest and lockfile. A clean-checkout installation flow and packaging toolchain have not been verified.
+The package scripts require Node.js/npm and the dependencies declared in the manifest and lockfile. A clean-checkout dependency installation remains unverified because `better-sqlite3` attempted a native rebuild without available Visual Studio C++ build tools. The packaging tool is still a provisional prototype.
 
 | Activity | Current status |
 |---|---|
-| Install | **Not available** — no installer or packaged application. |
-| Develop/run | `npm run dev` is configured; Task 5 verified startup of the built Electron app, not the development server. |
-| Build/package | `npm run build` is verified on Windows x64. Packaging and release are not available. |
-| Test | `npm test` and `npm run test:e2e` are verified on Windows x64 for the P1/P2 local-workflow scope; MCP implementation is not exercised or available. |
+| Install | An unsigned Windows x64 NSIS prototype was installed and launched locally; it is not a supported release. |
+| Develop/run | `npm run dev` is configured; the packaged Electron app was launched for the P4 package prototype, but the development server was not evaluated in this task. |
+| Build/package | Task 4 produced and verified an unsigned Windows x64 prototype. The Task 5 package rebuild is blocked by a locked `app.asar`; current `dist` output is partial and must not be used. ADR-014 remains unresolved; signing, update, rollback, and release are not verified. |
+| Test | `npm test` passed 145 tests and `npm run test:e2e` passed 9 tests on the recorded Windows 11 x64 environment, including P4 accessibility/recovery checks. MCP implementation is not exercised or available. |
 | Configuration | No user-facing runtime configuration schema or settings file is provided. |
 
-The E2E suite verifies app startup, project create/open/archive, the manual-only provider panel, provider partition configuration, and project-operation denial during database failure. Unit tests cover provider IPC allowlisting, provider view sizing/teardown, and SQL execution failure classification. E2E does not navigate to live provider sites.
+The E2E suite verifies app startup, project create/open/archive, the manual-only provider panel, provider partition configuration, project-operation denial during database failure, P4 recovery controls, and focused accessibility behavior. Unit tests cover provider IPC allowlisting, provider view sizing/teardown, SQL execution failure classification, and recovery accessibility semantics. E2E does not navigate to live provider sites.
+
+### Windows packaging prototype
+
+The provisional `electron-builder` 26.18.0 configuration targets an unsigned x64 NSIS installer named `UltimumAI-0.1.0-Windows-x64.exe` and uses app ID `ai.ultimumai.desktop`, derived from the existing product name without a publisher identity. On the recorded Windows 11 Pro x64 build 26300 environment, installation and launch initialized the SQLite schema through the packaged `DatabaseWorker.mjs` and Windows x64 `better-sqlite3` native module. Successful package verification writes `dist/package-manifest.json`. A later Task 5 rebuild was blocked while replacing a locked `app.asar`, leaving the current `dist` output partial; rerun packaging and verification after the lock is released. Signing and publishing are deferred; update and rollback behavior have not been implemented or verified. The packaging tool remains unselected, and this prototype is not a compatibility or release claim. See [ADR-014](docs/decisions/ADR/ADR-014-packaging.md) for evidence and unresolved risks.
 
 ## Local data and privacy baseline
 
@@ -77,4 +81,4 @@ No application security contact, response SLA, or private disclosure process is 
 
 ## Current status
 
-The implementation verifies P1, the partial P2 local-workflow slice, and P3-001 provider evidence gates on Windows x64. P1 is not packaged or released, P2 is partial, MCP is blocked, P3-002 is deferred, P4 is not started, and P5-P10 remain roadmap-level work only. See the [phase tracker](docs/implementation/PHASE_TRACKER.md) for the recorded scope.
+The implementation verifies P1, the partial P2 local-workflow slice, P3-001 provider evidence gates, and the P4 recovery/packaging prototype on the recorded Windows 11 x64 environment. P2 is partial, MCP is blocked, P3-002 is deferred, the P4 accessibility/compatibility work remains incomplete, and P5-P10 remain roadmap-level work only. The application is not supported or released. See the [phase tracker](docs/implementation/PHASE_TRACKER.md) for the recorded scope.

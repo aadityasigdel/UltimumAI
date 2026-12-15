@@ -1,6 +1,6 @@
 # UAW Roadmap
 
-**Status:** P0 approved/complete; P1 implemented; P2 partial with MCP blocked; P3-001 implemented; P3-002 deferred; P4 not started. P5-P10 are roadmap-level work only.
+**Status:** P0 approved/complete; P1 implemented; P2 partial with MCP blocked; P3-001 implemented; P3-002 deferred; P4 in progress for this implementation slice. P5-P10 are roadmap-level work only.
 
 UAW is built in dependency-ordered phases. Provider websites remain the reasoning interfaces; provider APIs are not the core integration. Any automated provider behavior stays disabled until human-reviewed, provider-specific permission evidence and demonstrated technical feasibility cover the exact capability.
 
@@ -12,7 +12,7 @@ UAW is built in dependency-ordered phases. Provider websites remain the reasonin
 | P1 | Electron shell, projects, isolated provider surfaces, local security baseline | Implemented | Windows 11 prototype, IPC/provider isolation tests |
 | P2 | Context, memory, skills, imports, and first read-only MCP slice | Partial; MCP blocked | Project isolation and local workflow evidence |
 | P3 | Permission-gated assisted provider workflows and sensitive local actions | P3-001 implemented; P3-002 deferred | P3 unit/IPC/E2E evidence-gate tests and local maintainer evidence UI |
-| P4 | Windows packaging, updates, accessibility, backup, and portability | Not started | Signed package, migration/backup recovery, accessibility checks |
+| P4 | Windows packaging, updates, accessibility, backup, and portability | In progress; partial evidence | Unsigned package prototype, migration/backup recovery, focused accessibility checks, and recorded Windows 11 x64 matrix evidence exist. ADR-014 remains unresolved: 12 development-tree audit findings, update/rollback, signing/release, clean-install, macOS/Linux/ARM64, and other Windows evidence remain unresolved |
 | P5 | Advanced memory retrieval and context ranking | Roadmap-level work only | Provenance, retention, and retrieval-quality benchmarks |
 | P6 | Developer workspace integrations | Roadmap-level work only | Project-scoped Git/filesystem evidence and authorization tests |
 | P7 | Plugin system | Roadmap-level work only | OS-enforced isolation and hostile-plugin test evidence |
@@ -30,7 +30,7 @@ UAW is built in dependency-ordered phases. Provider websites remain the reasonin
 - `TASK-P2-003` — Read-only project-scoped MCP test server. Dependencies: P1; OS sandbox gate. Links: `REQ-MCP-001`–`REQ-MCP-004`. Status: Blocked.
 - `TASK-P3-001` — Permission evidence and capability-state workflow. Dependencies: P1. Links: `REQ-PROV-004`, `REQ-PROV-005`, `REQ-REL-003`. Status: Implemented; no provider has verified capability evidence.
 - `TASK-P3-002` — Assisted/manual return and sensitive local approvals. Dependencies: P2 and P3-001. Links: `REQ-CTX-003`, `REQ-MCP-003`. Status: Deferred.
-- `TASK-P4-001` — Windows packaging, migration, backup, and accessibility. Dependencies: P1-P3. Links: `REQ-COMPAT-001`, `REQ-ACCESS-001`–`REQ-ACCESS-003`, `REQ-REL-002`. Status: Not started.
+- `TASK-P4-001` — Windows packaging, migration, backup, and accessibility. Dependencies: P1-P3. Links: `REQ-COMPAT-001`, `REQ-COMPAT-002`, `REQ-COMPAT-003`, `REQ-ACCESS-001`–`REQ-ACCESS-003`, `REQ-REL-002`. Status: In progress; Task 1 baseline complete.
 - `TASK-P5-001` — Retrieval, ranking, retention, and provenance. Dependencies: P2. Links: `REQ-MEM-001`, `REQ-MEM-002`, `REQ-PERF-002`.
 - `TASK-P6-001` — Project-scoped developer integrations. Dependencies: P2/P4. Links: `REQ-WORK-002`, `REQ-SEC-002`, `REQ-MCP-003`.
 - `TASK-P7-001` — Executable plugin isolation. Dependencies: P4/P6; blocked. Links: `REQ-PLUG-001`–`REQ-PLUG-003`, `REQ-SEC-004`.

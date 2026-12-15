@@ -71,6 +71,39 @@ export type P3Result<T = unknown> =
   | { ok: true; value: T }
   | { ok: false; error: { code: 'P3_DENIED' | 'P3_UNAVAILABLE' } }
 
+export type BackupPreview = {
+  projectCount: number
+  conversationCount: number
+  messageCount: number
+  memoryItemCount: number
+  capsuleCount: number
+  skillCount: number
+}
+
+export type BackupSnapshot = {
+  format: 'uaw-backup-v1'
+  applicationVersion: string
+  migrationVersions: number[]
+  createdAt: string
+  payloadSha256: string
+}
+
+export type P4FailureCode = 'P4_DENIED' | 'P4_UNAVAILABLE' | 'P4_CANCELLED'
+
+export type P4Result<T> =
+  | { ok: true; value: T }
+  | { ok: false; error: { code: P4FailureCode } }
+
+export interface P4Api {
+  previewBackup(): Promise<P4Result<BackupPreview>>
+  createBackup(): Promise<P4Result<BackupSnapshot>>
+  restoreBackup(): Promise<P4Result<{
+    importedProjectCount: number
+    restoredMigrationVersions: number[]
+  }>>
+  health(): Promise<P4Result<{ status: 'ok' | 'recovery_required'; message: string }>>
+}
+
 export interface P3Api {
   listStates(): Promise<P3Result<{
     runtime: ProviderRuntimeTarget
@@ -119,6 +152,7 @@ export interface UawApi {
   health(): Promise<AppHealth>
   p2: P2Api
   p3: P3Api
+  p4: P4Api
   providers: {
     open(provider: ProviderId): Promise<ProviderOpenResult>
     close(provider: ProviderId): Promise<ProviderCloseResult>

@@ -1,14 +1,14 @@
 # UAW Implementation Plan
 
-**Status:** P0 approved/complete; P1 implemented; P2 partial with MCP blocked; P3-001 designed but not implemented; P3-002 deferred; P4 not started. P5-P10 are roadmap-level work only.
+**Status:** P0 approved/complete; P1 implemented; P2 partial with MCP blocked; P3-001 implemented; P3-002 deferred; P4 in progress for this implementation slice. P5-P10 are roadmap-level work only.
 
 ## Execution order
 
 1. P0 — complete and approved foundation documentation.
 2. P1 — implemented Electron shell, provider isolation, project/database, narrow IPC, and Windows baseline.
 3. P2 — partial local context, memory, skills, and imports; MCP remains blocked.
-4. P3 — P3-001 has an approved design only; P3-002 is deferred.
-5. P4 — packaging, backup/recovery, migration, and accessibility, not started.
+4. P3 — P3-001 implemented; P3-002 deferred.
+5. P4 — packaging, backup/recovery, migration, and accessibility; in progress, baseline reconciled, implementation evidence pending.
 6. P5-P10 — retrieval, developer integrations, plugin isolation, side-effect MCP, hardening, and release readiness.
 
 ## TASK-P0-001 — Foundation package
@@ -54,5 +54,26 @@
 - Dependencies: P1 and demonstrated OS isolation.
 - Requirement links: `REQ-MCP-001`–`REQ-MCP-004`, `REQ-SEC-002`.
 - Exit: OS sandbox and MCP security tests pass or server launch remains disabled.
+
+## TASK-P3-001 — Permission evidence and capability state
+
+- Status: Implemented; no provider has verified capability evidence.
+- Dependencies: P1.
+- Requirement links: `REQ-PROV-004`, `REQ-PROV-005`, `REQ-REL-003`.
+- Exit: local evidence repository, fail-closed policy/IPC, and maintainer UI tests pass.
+
+## TASK-P3-002 — Assisted/manual return and sensitive local approvals
+
+- Status: Deferred.
+- Dependencies: P2 and P3-001.
+- Requirement links: `REQ-CTX-003`, `REQ-MCP-003`.
+- Exit: not established; MCP and concrete eligible-action boundaries remain blockers.
+
+## TASK-P4-001 — Windows packaging, migration, backup, and accessibility
+
+- Status: In progress; Task 1 baseline reconciled and P4 design/plan approved.
+- Dependencies: P1-P3.
+- Requirement links: `REQ-COMPAT-001`, `REQ-COMPAT-002`, `REQ-COMPAT-003`, `REQ-ACCESS-001`–`REQ-ACCESS-003`, `REQ-REL-002`.
+- Exit: actual Windows 11 x64 package, migration/backup recovery, accessibility, and compatibility evidence; signing and publishing remain deferred.
 
 Later phase tasks are registered in [ROADMAP.md](../../ROADMAP.md). Revalidation `REQ-REL-003` depends on evidence `REQ-PROV-005`, not on the provider capability gate `REQ-PROV-004`, so the roadmap has no circular provider-revalidation edge.

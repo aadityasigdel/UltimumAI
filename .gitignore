@@ -1,3 +1,4 @@
 .superpowers/sdd/**/task-*-report.md
 node_modules/
 out/
+dist/
